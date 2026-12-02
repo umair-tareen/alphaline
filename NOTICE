@@ -50,4 +50,4 @@ clients schwab-py (alexgolec, MIT) and Trading-Journal-AI (simonro, MIT). The co
 
 The futures part of the import (the Futures Statements columns and the exchange trade date for futures) follows how the same two projects, simonro/Trading-Journal-AI and schwab-py (MIT), document it; the multipliers come from the table in lib/futures.js. The code is Alphaline's own.
 
-The options part of the import (the single-leg and VERTICAL description layout for thinkorswim, and pairing two single-leg Schwab transactions of one order in one second into a vertical at the net price) follows how the same two projects, simonro/Trading-Journal-AI and schwab-py (MIT), document it. The code, the orientation rule and the expiry rule are Alphaline's own.
+The options part of the import (the single-leg description layout for thinkorswim, and Schwab OCC symbols) follows how the same two projects, simonro/Trading-Journal-AI and schwab-py (MIT), document it. The code, the contract label and the expiry rule are Alphaline's own.
