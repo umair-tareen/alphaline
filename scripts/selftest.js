@@ -47,9 +47,9 @@ must(lk.enough && lk.leaks[0]?.id === 'trade_no:4th-6th' && lk.leaks[0].confiden
 const lk2 = await J('leak_finder', { which: 'sample' });
 must(lk2.enough === false, 'leak_finder: says it needs more trades when there are only 10');
 const imp = await J('journal_import', { file: '@sample' });
-must(imp.tradesFound === 9 && imp.skipped.options === 1 && imp.skipped.futures === 1 && imp.oneR.dollars > 0, 'journal_import: the bundled statement previews 9 trades (7 shares, MES and NQ futures), skips 1 options line and 1 unknown futures contract');
+must(imp.tradesFound === 13 && imp.skipped.options === 1 && imp.skipped.futures === 1 && imp.oneR.dollars > 0, 'journal_import: the bundled statement previews 13 trades (7 shares, 2 futures, 4 options), skips the iron condor and 1 unknown futures contract');
 const impS = await J('schwab_import', { account: '@sample' });
-must(impS.tradesFound === 9 && impS.heldBack === 0 && impS.items.some(i => i.symbol === 'MESU26' && i.resultR === 0.23), 'schwab_import: the practice account previews the same 9 trades, futures included');
+must(impS.tradesFound === 13 && impS.heldBack === 1 && impS.items.some(i => i.symbol === 'MESU26' && i.resultR === 0.23) && impS.items.some(i => i.symbol === 'SPY 28AUG26 645/650C' && i.resultR === 0.57), 'schwab_import: the practice account previews the same 13 trades, futures and options included');
 await call('futures_specs');
 await call('market_breadth');
 await call('risk_today', { which: 'sample', asOf: '2026-01-05' });

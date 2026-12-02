@@ -61,12 +61,12 @@ must(S.pickAccount(accts, '2').label === '…4321' && S.pickAccount(accts, '5678
   const txns = await S.fetchTransactions(secrets, accts[0], '2025-01-01', '2026-08-31');
   const gets = calls.filter(c => c.path.endsWith('/transactions'));
   must(calls.every(c => c.method === 'GET') && gets.length === 2 && gets.every(c => c.q.types === 'TRADE' && c.path.includes('HASHA')), 'only GET requests, asking for trades only, on the chosen account');
-  must(txns.length === 25, 'a transaction that appears in two windows is counted once');
+  must(txns.length === 36, 'a transaction that appears in two windows is counted once');
 }
 
 // ---------- transactions to fills ----------
 const sample = loadSample();
-must(sample.fills.length === 22 && sample.fills.filter(f => f.kind === 'future').length === 5 && sample.skipped.options === 1 && sample.skipped.futures === 1 && sample.skipped.other === 1 && sample.unreadable.length === 0, 'sample: 17 share fills and 5 futures fills; the option, the contract not in the table and an INVALID transaction are counted, not dropped');
+must(sample.fills.length === 29 && sample.fills.filter(f => f.kind === 'future').length === 5 && sample.fills.filter(f => f.kind === 'option').length === 7 && sample.skipped.options === 1 && sample.skipped.futures === 1 && sample.skipped.other === 1 && sample.unreadable.length === 0, 'sample: 17 share, 5 futures and 7 option fills (a vertical is ONE fill from two legs); the 4-leg condor, the contract not in the table and an INVALID transaction are counted, not dropped');
 must(sample.fills.find(f => f.ref === '4001').time === '09:33:05' && sample.fills.find(f => f.ref === '4001').date === '2026-08-24', 'UTC times become New York times (13:33:05Z is 09:33:05 ET)');
 must(sample.fills.find(f => f.ref === '4001').fees === 0.7 && sample.fills.find(f => f.ref === '4012').effect === null && sample.fills.find(f => f.ref === '4001').effect === 'OPENING', 'fees come from the currency item; AUTOMATIC means no information');
 {
@@ -93,6 +93,31 @@ must(sample.fills.find(f => f.ref === '4001').fees === 0.7 && sample.fills.find(
   must(sig(viaFile) === sig(viaSchwab), 'the thinkorswim file and the Schwab history give exactly the same trades, dates and R');
 }
 
+// ---------- options from Schwab ----------
+{
+  const by = sym => sample.fills.find(f => f.symbol === sym);
+  const v = by('SPY 28AUG26 645/650C'), q = by('QQQ 28AUG26 505/500P'), n = by('NVDA 28AUG26 180C');
+  must(sample.fills.filter(f => f.symbol === 'SPY 28AUG26 645/650C').length === 2 && v.optionKind === 'vertical' && v.price === 1.2 && v.fees === 1.3 && v.multiplier === 100 && v.effect === 'OPENING', 'two single-leg transactions of one order in one second become ONE vertical fill at the net price (3.40 - 2.20 = 1.20), fees from both legs (1.30)');
+  must(q.side === 'sell' && q.price === 1.2 && n.optionKind === 'single' && n.qty === 2 && n.side === 'buy', 'a credit put spread is a sold unit at 1.20 (2.30 - 1.10); a single leg stays a single trade');
+  must(!sample.fills.some(f => /630|660/.test(f.symbol)) && sample.skipped.examples.some(x => /4-leg/.test(x)), 'the 4-leg condor is counted and named, and none of its legs becomes a trade');
+  const L = (id, oid, sec, occ, amount, price, extra = {}) => ({ activityId: id, orderId: oid, time: `2026-08-24T14:00:${sec}+0000`, type: 'TRADE', status: 'VALID', transferItems: [{ instrument: { assetType: 'OPTION', symbol: occ }, amount, price, positionEffect: 'OPENING' }, { instrument: { assetType: 'CURRENCY', symbol: 'CURRENCY_USD' }, amount: 0, cost: -0.65 }], ...extra });
+  const three = S.transactionsToFills([L(1, 7, '00', 'SPY   260828C00640000', 1, 5), L(2, 7, '00', 'SPY   260828C00645000', -2, 3), L(3, 7, '00', 'SPY   260828C00650000', 1, 2)]);
+  const diffExp = S.transactionsToFills([L(4, 8, '00', 'SPY   260828C00645000', 1, 3), L(5, 8, '00', 'SPY   260904C00645000', -1, 4)]);
+  const ratio = S.transactionsToFills([L(6, 9, '00', 'SPY   260828C00645000', 2, 3), L(7, 9, '00', 'SPY   260828C00650000', -1, 2)]);
+  const apart = S.transactionsToFills([L(8, 10, '00', 'SPY   260828C00645000', 1, 3), L(9, 11, '00', 'SPY   260828C00650000', -1, 2)]);
+  const noOrder = S.transactionsToFills([L(10, undefined, '00', 'SPY   260828C00645000', 1, 3), L(11, undefined, '00', 'SPY   260828C00650000', -1, 2)]);
+  must(three.fills.length === 0 && three.skipped.options === 1 && diffExp.fills.length === 0 && diffExp.skipped.options === 1 && ratio.fills.length === 0 && ratio.skipped.options === 1, 'a 3-leg order, a calendar-like pair and a ratio pair are skipped as ONE line each, never imported leg by leg');
+  must(apart.fills.length === 2 && apart.fills.every(f => f.optionKind === 'single') && noOrder.fills.length === 2, 'legs of different orders, or with no order id, are never paired');
+  const fields = S.transactionsToFills([{ activityId: 12, orderId: 12, time: '2026-08-24T14:00:00+0000', type: 'TRADE', status: 'VALID', transferItems: [{ instrument: { assetType: 'OPTION', symbol: 'weird', underlyingSymbol: '$SPX', putCall: 'PUT', strikePrice: 5100, expirationDate: '2026-08-28T20:00:00+0000' }, amount: 1, price: 4 }] }]);
+  const noInfo = S.transactionsToFills([{ activityId: 13, orderId: 13, time: '2026-08-24T14:00:00+0000', type: 'TRADE', status: 'VALID', transferItems: [{ instrument: { assetType: 'OPTION', symbol: 'weird' }, amount: 1, price: 4 }] }]);
+  must(fields.fills[0].symbol === 'SPX 28AUG26 5100P' && noInfo.fills.length === 0 && noInfo.skipped.options === 1, 'without an OCC symbol the contract fields are used; with neither, the leg is skipped and counted');
+  const { expired } = { expired: previewImport({ parsed: sample, riskDollars: 100 }) };
+  const iw = expired.items.find(i => i.row.symbol === 'IWM 24AUG26 220C');
+  must(iw.flags.join() === 'expired' && !iw.willAdd && iw.row.result_r === -1.01 && sample.asOf === '2026-08-25', 'the 0DTE call is inferred expired against the end date (25 Aug), held back, exit $0, -1.01R');
+  const later = previewImport({ parsed: { ...sample, asOf: '2026-08-24' }, riskDollars: 100 });
+  must(!later.items.some(i => i.row.symbol === 'IWM 24AUG26 220C') && later.open.some(o => o.symbol === 'IWM 24AUG26 220C'), 'with the end date on the expiry day itself it is still open, not expired');
+}
+
 // ---------- engine with open/close flags ----------
 {
   const f = (time, side, qty, price, effect) => ({ date: '2026-08-24', time, symbol: 'Q', side, qty, price, fees: 0, effect });
@@ -107,13 +132,13 @@ must(sample.fills.find(f => f.ref === '4001').fees === 0.7 && sample.fills.find(
 // ---------- the whole thing, with the same answers as the thinkorswim sample ----------
 {
   const p = previewImport({ parsed: sample, riskDollars: 100 });
-  must(p.source === 'schwab' && p.tradesFound === 9 && p.willAdd === 9 && p.heldBack === 0 && p.netDollars === 1321.72 && p.orphans === 1, 'preview: the same 9 trades and net $1,321.72 as the file route, both shorts confirmed by the opening flag (nothing held back), 1 orphan reported');
+  must(p.source === 'schwab' && p.tradesFound === 13 && p.willAdd === 12 && p.heldBack === 1 && p.netDollars === 1472.62 && p.orphans === 1, 'preview: the same 13 trades and net $1,472.62 as the file route; the opening flag confirms every short, so only the expired IWM call is held back; 1 orphan reported');
   must(p.open.map(o => o.symbol).join() === 'QQQ,GCZ26' && p.warnings.some(w => /XOM/.test(w) && /before this period/.test(w)), 'preview: QQQ open, XOM sale explained');
   let err = ''; try { commitImport({ parsed: sample }); } catch (e) { err = e.message; }
   must(/Confirm what 1R is/.test(err), 'commit still needs 1R from the trader');
   const c = commitImport({ parsed: sample, riskDollars: 100 });
   const rows = journalRows('mine');
-  must(c.added === 9 && rows.length === 9 && rows.every(r => /source schwab/.test(r.notes) && /^\[imported:/.test(r.notes)), 'commit adds 9 rows, each marked imported with its source');
+  must(c.added === 12 && rows.length === 12 && rows.every(r => /source schwab/.test(r.notes) && /^\[imported:/.test(r.notes)), 'commit adds 12 rows, each marked imported with its source');
   must(commitImport({ parsed: loadSample(), riskDollars: 100 }).added === 0, 'running the same pull again adds nothing');
 }
 

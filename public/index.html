@@ -682,7 +682,7 @@ function leaksHtml(l) {
 
 function importBox() {
   return '<details id="impBox" style="margin:12px 0"><summary><b>Import trades</b> <span class="muted">(thinkorswim file or Schwab)</span></summary>'
-    + '<p class="muted">Export your Account Statement from thinkorswim (Monitor, then Account Statement, pick your dates, then the export button) and choose the file here. Nothing is added until you confirm. Shares and futures are read. Options are counted but not imported yet.</p>'
+    + '<p class="muted">Export your Account Statement from thinkorswim (Monitor, then Account Statement, pick your dates, then the export button) and choose the file here. Nothing is added until you confirm. Shares, futures, single options and vertical spreads are read. Other spreads are counted but not imported.</p>'
     + '<form class="form" id="impForm" onsubmit="return false"><label>Where from<select id="impSrc"><option value="file">A thinkorswim statement file</option><option value="schwab">Schwab account (read-only)</option><option value="sample">Schwab practice account (no login)</option></select></label>'
     + '<div id="impFileRow"><label>Statement file<input type="file" id="impFile" accept=".csv,text/csv"></label></div>'
     + '<div id="impSchRow" style="display:none"><p class="muted">Reads your trades from Schwab. It can never place an order. Needs your Schwab Trader API login (see SETUP.md).</p><div class="two"><label>Account<select id="impAcct"><option value="">Load accounts…</option></select></label><span></span></div><div class="two"><label>From<input id="impFrom" placeholder="2026-08-01"></label><label>To<input id="impTo" placeholder="2026-08-31"></label></div></div>'
@@ -692,7 +692,7 @@ function importBox() {
 
 async function wireImport() {
   const box = $('impBox'); if (!box) return;
-  let text = '', opts = { includeUnsure: false, includeOverlaps: false };
+  let text = '', opts = { includeUnsure: false, includeOverlaps: false, includeExpired: false };
   const o = await api('/api/import/options').catch(() => ({ timeZones: ['America/New_York'], oneR: 100 }));
   $('impTz').innerHTML = o.timeZones.map(z => '<option' + (z === 'America/New_York' ? ' selected' : '') + '>' + esc(z) + '</option>').join('');
   $('impR').value = o.oneR;
@@ -704,18 +704,19 @@ async function wireImport() {
     try { const a = await api('/api/schwab/accounts'); $('impAcct').innerHTML = a.accounts.map(x => '<option value="' + esc(x.id) + '">Account ' + esc(x.label) + '</option>').join(''); }
     catch (e) { $('impAcct').innerHTML = '<option value="">(not connected)</option>'; show('<p class="down">' + esc(e.message) + '</p>'); }
   }
-  $('impSrc').onchange = () => { const s = src(); $('impFileRow').style.display = s === 'file' ? '' : 'none'; $('impSchRow').style.display = s === 'schwab' ? '' : 'none'; $('impTz').closest('label').style.display = s === 'file' ? '' : 'none'; show(''); opts = { includeUnsure: false, includeOverlaps: false }; if (s === 'schwab') loadAccts(); };
+  $('impSrc').onchange = () => { const s = src(); $('impFileRow').style.display = s === 'file' ? '' : 'none'; $('impSchRow').style.display = s === 'schwab' ? '' : 'none'; $('impTz').closest('label').style.display = s === 'file' ? '' : 'none'; show(''); opts = { includeUnsure: false, includeOverlaps: false, includeExpired: false }; if (s === 'schwab') loadAccts(); };
   const show = (h) => { $('impOut').innerHTML = h; };
   async function preview() {
     if (src() === 'file' && !text) { show('<p class="muted">Choose your statement file first.</p>'); return; }
     if (src() === 'schwab' && (!$('impAcct').value || !/^\d{4}-\d{2}-\d{2}$/.test($('impFrom').value.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test($('impTo').value.trim()))) { show('<p class="muted">Pick the account and type both dates like 2026-08-31.</p>'); return; }
     show('<p class="muted">Reading…</p>');
     let r; try { r = await post(false); } catch (e) { show('<p class="down">' + esc(e.message) + '</p>'); return; }
-    const flagTxt = f => f.map(x => x === 'duplicate' ? 'already imported' : x === 'overlap' ? 'day and symbol already in journal' : 'starts with a sale').join(', ');
+    const flagTxt = f => f.map(x => x === 'duplicate' ? 'already imported' : x === 'overlap' ? 'day and symbol already in journal' : x === 'expired' ? 'expired, exit $0 assumed' : 'starts with a sale').join(', ');
     let h = '<h3>' + r.tradesFound + ' trade' + (r.tradesFound === 1 ? '' : 's') + ' found</h3><p>' + r.fillsRead + ' fills read, net ' + (r.netDollars >= 0 ? '+$' : '-$') + Math.abs(r.netDollars) + '. ' + r.willAdd + ' will be added.</p><p class="muted">' + esc(r.timeZoneNote) + '</p>';
     if (r.items.length) h += '<div class="scroll"><table class="tbl num"><tr><th>Date</th><th>Trade</th><th>R</th><th></th></tr>' + r.items.map(i => '<tr><td>' + esc(i.row.date.slice(5)) + '</td><td><b>' + esc(i.row.symbol) + '</b> ' + esc(i.row.side) + ' ' + esc(i.row.shares) + '</td><td class="' + (i.row.result_r >= 0 ? 'up' : 'down') + '">' + esc(i.row.result_r) + '</td><td class="muted">' + (i.willAdd ? 'add' : esc(flagTxt(i.flags))) + '</td></tr>').join('') + '</table></div>';
     h += r.warnings.map(w => '<p class="muted">' + esc(w) + '</p>').join('');
     if (r.items.some(i => i.flags.includes('check_short'))) h += '<label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impUnsure"' + (opts.includeUnsure ? ' checked' : '') + '><span>The ones that start with a sale really were shorts. Add them.</span></label>';
+    if (r.items.some(i => i.flags.includes('expired'))) h += '<label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impExp"' + (opts.includeExpired ? ' checked' : '') + '><span>The option positions with no closing trade expired worthless. Add them with an exit of $0. (Not for options that were assigned, exercised, or cash-settled in the money.)</span></label>';
     if (r.items.some(i => i.flags.includes('overlap'))) h += '<label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impOver"' + (opts.includeOverlaps ? ' checked' : '') + '><span>Add trades on days and symbols I already logged.</span></label>';
     h += '<p><b>' + esc(r.oneR.message) + '</b></p><label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impOk"><span>Yes, 1R is $' + esc(r.oneR.dollars) + ' for me.</span></label>';
     h += '<button class="primary" id="impAdd" type="button" disabled>Add ' + r.willAdd + ' trade' + (r.willAdd === 1 ? '' : 's') + ' to my journal</button><p class="muted">' + esc(r.note) + ' Your journal is backed up before anything is added.</p>';
@@ -723,13 +724,14 @@ async function wireImport() {
     $('impOk').onchange = e => { $('impAdd').disabled = !e.target.checked || !r.willAdd; };
     if ($('impUnsure')) $('impUnsure').onchange = e => { opts.includeUnsure = e.target.checked; preview(); };
     if ($('impOver')) $('impOver').onchange = e => { opts.includeOverlaps = e.target.checked; preview(); };
+    if ($('impExp')) $('impExp').onchange = e => { opts.includeExpired = e.target.checked; preview(); };
     $('impAdd').onclick = async () => {
       $('impAdd').disabled = true;
       try { const c = await post(true); show('<p>' + esc(c.message) + (c.backup ? ' A copy of your old journal was saved first.' : '') + '</p>'); setTimeout(renderJournal, 900); }
       catch (e) { show('<p class="down">' + esc(e.message) + '</p>'); }
     };
   }
-  $('impFile').onchange = async e => { const f = e.target.files[0]; text = f ? await f.text() : ''; opts = { includeUnsure: false, includeOverlaps: false }; };
+  $('impFile').onchange = async e => { const f = e.target.files[0]; text = f ? await f.text() : ''; opts = { includeUnsure: false, includeOverlaps: false, includeExpired: false }; };
   $('impGo').onclick = preview;
   $('impTz').onchange = () => { if (text && src() === 'file') preview(); };
 }
