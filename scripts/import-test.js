@@ -89,12 +89,12 @@ must(money('$1,234.56') === 1234.56 && money('(0.70)') === -0.7 && money('') ===
 resetJournal();
 const pv = previewImport({ text, riskDollars: 100 });
 const byFut = sym => pv.items.find(i => i.row.symbol === sym);
-must(pv.tradesFound === 11 && pv.fillsRead === 24 && pv.willAdd === 8 && pv.heldBack === 3 && pv.netDollars === 1337.82, 'preview: 11 trades, net $1,337.82 (1,321.72 + 117.40 NVDA call - 101.30 expired IWM call), 8 will be added, 3 held back (the AMD and NQ shorts, and the expired IWM call)');
+must(pv.tradesFound === 11 && pv.fillsRead === 24 && pv.willAdd === 9 && pv.heldBack === 2 && pv.netDollars === 1337.82, 'preview: 11 trades, net $1,337.82 (1,321.72 + 117.40 NVDA call - 101.30 expired IWM call), 9 will be added; 2 held back (the NQ short, which Trade History does not cover, and the expired IWM call)');
 must(pv.open.map(o => o.symbol).join() === 'QQQ,GCZ26' && pv.skipped.options === 3 && pv.skipped.futures === 1, 'preview: QQQ and the gold contract left open; the 3 spread lines and the unknown contract skipped and counted');
 {
   const byS = Object.fromEntries(pv.items.map(i => [i.row.symbol + '-' + i.row.side, i]));
   must(byS['NVDA-long'].row.result_r === 3.08 && byS['TSLA-long'].row.result_r === 2.31 && byS['AMD-short'].row.result_r === 2.57 && byS['SPY-long'].row.result_r === -0.76 && byS['AAPL-long'].row.result_r === 0.99 && byS['AAPL-short'].row.result_r === 0.89 && byS['MSFT-long'].row.result_r === 2, 'preview: R values at 1R = $100 are 3.08, 2.31, 2.57, -0.76, 0.99, 0.89, 2');
-  must(byS['AMD-short'].flags.includes('check_short') && !byS['AMD-short'].willAdd, 'preview: the short that opens the file is held back by default');
+  must(!byS['AMD-short'].flags.includes('check_short') && byS['AMD-short'].willAdd, 'preview: the AMD short is confirmed by Account Trade History (TO OPEN), so it is no longer held back');
   must(byS['MSFT-long'].row.date === '2026-08-25' && /held from 2026-08-24/.test(byS['MSFT-long'].row.notes), 'preview: an overnight trade is dated by its exit and says when it was opened');
   must(pv.items.slice(0, 8).map(i => i.row.symbol).join() === 'NVDA,TSLA,IWM 24AUG26 220C,NVDA 28AUG26 180C,AMD,SPY,AAPL,AAPL', 'preview: trades come out in entry order within a day, shares and options together');
 }
@@ -107,14 +107,14 @@ must(!fs.existsSync(path.join(TMP, 'journal.backup-x')) && journalRows('mine').l
   must(/Confirm what 1R is/.test(err) && journalRows('mine').length === 0, 'commit is refused until the trader gives 1R in dollars');
 }
 const c1 = commitImport({ text, riskDollars: 100 });
-must(c1.added === 8 && journalRows('mine').length === 8, 'commit adds the 8 trades that are not held back');
-must(journalRows('mine').map(r => r.symbol).join() === 'NVDA,TSLA,NVDA 28AUG26 180C,SPY,AAPL,AAPL,MSFT,MESU26', 'journal rows are in entry order');
+must(c1.added === 9 && journalRows('mine').length === 9, 'commit adds the 9 trades that are not held back');
+must(journalRows('mine').map(r => r.symbol).join() === 'NVDA,TSLA,NVDA 28AUG26 180C,AMD,SPY,AAPL,AAPL,MSFT,MESU26', 'journal rows are in entry order');
 {
   const r = journalRows('mine')[0];
   must(r.stop === '' && r.setup === '' && r.rule_followed === '' && r.emotion === '' && /^\[imported:NVDA:/.test(r.notes), 'unknown fields stay blank; the row carries its import marker');
 }
 const c2 = commitImport({ text, riskDollars: 100 });
-must(c2.added === 0 && journalRows('mine').length === 8, 're-importing the same statement adds zero rows');
+must(c2.added === 0 && journalRows('mine').length === 9, 're-importing the same statement adds zero rows');
 {
   // The trader edits a row's notes, deleting the marker. The day-and-symbol check still stops a second copy.
   const lines = fs.readFileSync(JOURNAL, 'utf8').split('\n').map(l => l.replace(/\[imported:NVDA[^\]]*\]\. ?/, 'my own note. '));
@@ -235,6 +235,35 @@ resetJournal(); // earlier checks committed some of these same trades; start cle
   must(pp.items[0].netDollars === -21.95 && /partial exits/.test(pp.items[0].row.notes) && pp.items[0].row.exit === '0.4', 'a partial close then expiry: 1 sold at .80 and 1 expired at 0 -> average exit 0.40, (0.40 - 0.50) x 2 x 100 = -20.00, less 1.95 fees (1.30 + 0.65) = -21.95');
   commitImport({ text: base + line('24 AUG 26'), riskDollars: 100, includeExpired: true });
   must(commitImport({ text: base + line('24 AUG 26'), riskDollars: 100, includeExpired: true }).added === 0, 'an expired trade that was added is a duplicate on re-import (its close is a fixed 16:00 on the expiry day)');
+}
+
+// ---------- open/close flags from Account Trade History ----------
+resetJournal();
+{
+  const noHist = text.replace(/Account Trade History[\s\S]*?(?=Account Order History)/, '');
+  const a = previewImport({ text: noHist, riskDollars: 100 }), b = previewImport({ text, riskDollars: 100 });
+  const amd = r => r.items.find(i => i.row.symbol === 'AMD');
+  must(noHist !== text && a.willAdd === 8 && a.heldBack === 3 && amd(a).flags.includes('check_short') && /Account Trade History section/.test(a.warnings.find(w => /look like shorts|looks like a short/.test(w))), 'without the Trade History section a short is held back as before, and the warning says to include the section');
+  must(b.willAdd === 9 && !amd(b).flags.includes('check_short') && b.netDollars === a.netDollars && b.tradesFound === a.tradesFound, 'with it, the same trades and dollars; only the confirmed short is released');
+  const ef = parseStatement(text).effects;
+  must(ef.rows === 18 && ef.matched === 18 && ef.unmatchedFills === 1 && b.warnings.some(w => /matched 18 of 19 share and option fills/.test(w)), 'Trade History rows are matched to fills: 18 of 19 (the one with no row keeps no flag), and the preview says so');
+  const base = 'Account Statement for T (Cash) since 8/24/26 through 8/25/26\n\nCash Balance\nDATE,TIME,TYPE,REF #,DESCRIPTION,Misc Fees,Commissions & Fees,AMOUNT,BALANCE\n';
+  const hist = rows => '\nAccount Trade History\n,Exec Time,Spread,Side,Qty,Pos Effect,Symbol,Exp,Strike,Type,Price,Net Price,Order Type\n' + rows.join('\n') + '\n';
+  const sellLine = '8/24/26,10:00:00,TRD,="1",SOLD -100 TSLA @300.00,,-1.00,30000.00,0\n8/24/26,11:00:00,TRD,="2",BOT +100 TSLA @290.00,,-1.00,-29000.00,0\n';
+  const open = ',8/24/26 10:00:00,STOCK,SELL,-100,TO OPEN,TSLA,,,STOCK,300.00,300.00,LMT', close = ',8/24/26 11:00:00,STOCK,BUY,+100,TO CLOSE,TSLA,,,STOCK,290.00,290.00,LMT';
+  const sh = previewImport({ text: base + sellLine + hist([open, close]), riskDollars: 100 });
+  must(sh.tradesFound === 1 && sh.items[0].row.side === 'short' && sh.items[0].willAdd && sh.items[0].netDollars === 998 && sh.items[0].row.result_r === 9.98, 'a sale marked TO OPEN is a confirmed short: (300 - 290) x 100 = $1,000 less $2 fees, and it is added');
+  const wrongPx = previewImport({ text: base + sellLine + hist([open.replace('300.00,300.00', '301.00,301.00'), close]), riskDollars: 100 });
+  must(wrongPx.items[0].flags.includes('check_short') && !wrongPx.items[0].willAdd, 'a Trade History row whose price differs from the fill is not a match: the sale is held back as before, never guessed');
+  const orphan = previewImport({ text: base + '8/24/26,11:00:00,TRD,="2",SOLD -100 TSLA @310.00,,-1.00,31000.00,0\n' + hist([',8/24/26 11:00:00,STOCK,SELL,-100,TO CLOSE,TSLA,,,STOCK,310.00,310.00,LMT']), riskDollars: 100 });
+  must(orphan.tradesFound === 0 && orphan.orphans === 1, 'a sale marked TO CLOSE with nothing before it is an orphan (a holding from before this file), never a short');
+  const spreadRow = previewImport({ text: base + sellLine + hist([open.replace('STOCK,SELL', 'VERTICAL,SELL'), close]), riskDollars: 100 });
+  must(spreadRow.items[0].flags.includes('check_short'), 'a Trade History row for a spread is ignored');
+  const two = '8/24/26,10:00:00,TRD,="1",SOLD -100 TSLA @300.00,,-0.50,30000.00,0\n8/24/26,10:00:00,TRD,="2",SOLD -100 TSLA @300.00,,-0.50,30000.00,0\n8/24/26,11:00:00,TRD,="3",BOT +200 TSLA @290.00,,-1.00,-58000.00,0\n';
+  const split = previewImport({ text: base + two + hist([open, open, close.replace('+100', '+200')]), riskDollars: 100 });
+  must(split.tradesFound === 1 && split.items[0].willAdd && +split.items[0].row.shares === 200, 'two identical fills in the same second use two Trade History rows, one each');
+  const optHist = previewImport({ text: base + '8/24/26,10:00:00,TRD,="1",SOLD -2 NVDA 100 (Weeklys) 28 AUG 26 180 CALL @2.50 CBOE,,-1.30,500.00,0\n8/24/26,11:00:00,TRD,="2",BOT +2 NVDA 100 (Weeklys) 28 AUG 26 180 CALL @1.00 CBOE,,-1.30,-200.00,0\n' + hist([',8/24/26 10:00:00,SINGLE,SELL,-2,TO OPEN,NVDA,28 AUG 26,180,CALL,2.50,2.50,LMT', ',8/24/26 11:00:00,SINGLE,BUY,+2,TO CLOSE,NVDA,28 AUG 26,180,CALL,1.00,1.00,LMT']), riskDollars: 100 });
+  must(optHist.tradesFound === 1 && optHist.items[0].row.side === 'short' && optHist.items[0].willAdd && optHist.items[0].netDollars === 297.4, 'a sold single option marked TO OPEN is added: (2.50 - 1.00) x 2 x 100 = $300 less $2.60 fees');
 }
 
 // ---------- the AI can only name a plain file ----------
