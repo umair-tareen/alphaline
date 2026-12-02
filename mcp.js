@@ -19,6 +19,7 @@ import { runGate } from './lib/gate.js';
 import { sizeFutures, listSpecs, MICRO_NOTE } from './lib/futures.js';
 import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
+import { leakFinder } from './lib/leaks.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
 
@@ -114,7 +115,7 @@ server.tool('risk_size', 'Position size from the risk rule, calculated by code. 
   { entry: z.number(), stop: z.number(), account: z.number().optional(), riskPct: z.number().min(0.05).max(5).optional() },
   wrap(({ entry, stop, account, riskPct }) => { const c = riskConfig(); return sizePosition({ entry, stop, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct, maxPositionPct: c.maxPositionPct }); }));
 
-const Which = z.enum(['mine', 'sample']).default('mine').describe('"mine" = the trader\'s journal, "sample" = the fictional practice week');
+const Which = z.enum(['mine', 'sample', 'quarter']).default('mine').describe('"mine" = the trader\'s journal, "sample" = the fictional practice week, "quarter" = a fictional 197-trade practice quarter');
 const AsOf = z.string().optional().describe('A New York date like 2026-01-05. Default: today');
 
 server.tool('journal_stats', 'Journal numbers calculated by code: trades, total R, win rate, average win and loss, expectancy (average R per trade), profit factor, rule breaks and the R lost on them, and how many rows could not be read.',
@@ -140,6 +141,9 @@ server.tool('futures_size', 'Contracts for a futures trade from the stop, using 
   wrap(({ symbol, entry, stop, account, riskPct }) => { const c = riskConfig(); return sizeFutures({ symbol, entry, stop, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct }); }));
 
 server.tool('futures_specs', 'Futures contracts the sizer knows: dollars per point, tick size, tick value, and the micro for each. ' + MICRO_NOTE, {}, wrap(() => listSpecs()));
+
+server.tool('leak_finder', 'Finds the repeating patterns that cost the trader the most: groups of 20+ trades that share one thing known at entry (trade number of the day, losses just before, how the day stood, size, symbol, setup, how they felt) and lose money against the rest, worst first, no trade counted twice, each with a confidence (clear gap / probably real / could be noise). Also what is working and anything newly losing in the last 30 days. Needs about 40 trades; below that it says so. Calculated by code from the journal. Describe it in plain words; never present a "could be noise" group as a finding, and never predict.',
+  { which: Which }, wrap(({ which }) => leakFinder({ which })));
 
 server.tool('weekly_digest', 'The weekly digest: trades, R, win rate, expectancy, profit factor, and where the mistakes were (rule breaks, overtrading, re-entering after a loss, no stop, oversize, no setup) with the R they cost, plus results by setup and by emotion. Calculated by code; you explain it and suggest ONE change, using only these numbers.',
   { which: Which, asOf: AsOf.describe('Any date in the week to review (default: today)') }, wrap(({ which, asOf }) => weeklyDigest({ which, asOf: asOf || todayET() })));

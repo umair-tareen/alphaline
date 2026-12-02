@@ -15,6 +15,9 @@ Read my rules with rules_get, then run scan_watchlist. Score every symbol agains
 ## Weekly journal review
 Run weekly_digest. Using only those numbers: 1) tell me in plain words where my mistakes were made and what each one cost me in R, with the trades that show it; 2) compare my results when I followed my rules and when I did not (journal_stats); 3) suggest ONE rule or habit change for next week. Don't guess at anything the numbers don't show.
 
+## Find my leaks
+Run leak_finder. Using only those numbers: explain my biggest leaks in plain words, say how sure each one is (ignore any marked "could be noise"), and suggest ONE rule I could add to my-rules.md to stop the worst one. Don't predict anything. No journal yet? Use which "quarter" to practice on a fictional one.
+
 ## Am I allowed to trade today?
 Run risk_today. Tell me what my rules say about today in two sentences: whether I can trade, how much to risk per trade, and why. Facts and my rules only, no predictions.
 

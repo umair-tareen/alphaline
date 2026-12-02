@@ -25,6 +25,7 @@ Made by [Alpha Trading Pros](https://alphatradingpros.com). For learning only, n
 - Volume profile, VWAP, Bollinger Bands, SMA and RSI one switch away
 - **Risk tools that keep you honest** (all calculated by code, none can touch an order):
   - **Journal stats and a weekly digest**: win rate, average per trade, profit factor, and where your mistakes were made and what each cost you in R
+  - **Leak finder**: after about 40 trades, it finds the repeating pattern that costs you most (say, your 4th trade of the day) and tells you how sure it is. A fictional practice quarter is included to try it on
   - **Circuit breaker and "risk today"**: trades per day, daily, weekly and monthly loss limits and a losing-streak cooldown, from your own journal. Set the limits in `config.json`
   - **Pre-trade gate**: GO, REVIEW or NO_GO before you place a trade, checked against your journal, the news calendar and your risk rule
   - **Futures position sizer**: contracts from your stop for ES, NQ, GC, 6E and more, with micros. It rounds down and suggests the micro when one contract is too big

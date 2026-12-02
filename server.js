@@ -18,6 +18,7 @@ import { circuitBreaker } from './lib/breaker.js';
 import { riskToday } from './lib/exposure.js';
 import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
+import { leakFinder } from './lib/leaks.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
 import { PROVIDERS } from './lib/bars.js';
@@ -74,6 +75,7 @@ const routes = {
   'GET /api/risk': async (q, res) => send(res, 200, await riskToday({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'GET /api/breaker': (q, res) => send(res, 200, circuitBreaker({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'GET /api/breadth': async (_q, res) => send(res, 200, await getBreadth({ today: todayET(), weakBelowPct: riskConfig().breadthWeakBelowPct })),
+  'GET /api/leaks': (q, res) => send(res, 200, leakFinder({ which: q.get('which') || 'mine' })),
   'GET /api/digest': (q, res) => send(res, 200, weeklyDigest({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'POST /api/journal': async (_q, res, req) => send(res, 200, { row: addTrade(await body(req)) }),
   'DELETE /api/drawings/mine': (q, res) => send(res, 200, { removed: clearDrawings(q.get('symbol'), 'you') }),
