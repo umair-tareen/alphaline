@@ -495,10 +495,22 @@ function todayFacts(L) {
   return f;
 }
 
+function riskHtml(r) {
+  if (!r) return '';
+  const tone = r.posture === 'none' ? 'down' : r.posture === 'reduced' ? '' : 'up';
+  let h = '<h3>Risk today</h3><ul class="facts"><li><b class="' + tone + '">' + esc(r.headline) + '</b>'
+    + (r.reasons.length ? '<br>' + r.reasons.map(x => esc(x.text)).join('<br>') : '') + '</li>';
+  const bd = r.breadth;
+  if (bd && bd.available) h += '<li>' + esc(bd.sentence) + '<br><small class="muted">As of ' + esc(bd.dataDate) + '. ' + esc(bd.source) + '. Facts, not a forecast.' + (bd.warnings.length ? ' ' + esc(bd.warnings.join(' ')) : '') + '</small></li>';
+  for (const n of r.notes) h += '<li class="muted">' + esc(n) + '</li>';
+  return h + '</ul><p class="muted">Your rules, not a prediction. Change the limits in config.json under "risk".</p>';
+}
+
 async function renderToday() {
   const b = await api('/api/brief').catch(() => ({}));
   const facts = todayFacts(S.levels);
-  let html = '<h3>' + esc(S.symbol) + ' today</h3>' + (facts.length ? '<ul class="facts">' + facts.map(x => '<li>' + x + '</li>').join('') + '</ul>' : '<p class="muted">Loading…</p>');
+  const rk = await api('/api/risk').catch(() => null);
+  let html = riskHtml(rk) + '<h3>' + esc(S.symbol) + ' today</h3>' + (facts.length ? '<ul class="facts">' + facts.map(x => '<li>' + x + '</li>').join('') + '</ul>' : '<p class="muted">Loading…</p>');
   html += '<h3>Morning brief</h3>';
   if (b.markdown) html += (b.kind === 'facts' ? '<p class="muted">The facts for ' + esc(b.date) + '. Ask your AI to write your brief from them.</p>' : '<p class="muted">Written by your AI for ' + esc(b.date) + '.</p>') + '<div class="brief">' + md(b.markdown.replace(/^_.*_$/m, '')) + '</div>';
   else html += '<p class="muted">No brief yet. Run <b>npm run brief</b>, or ask your AI to write one.</p>';
@@ -626,15 +638,33 @@ async function renderAlerts() {
   $('aAdd').onsubmit = async e => { e.preventDefault(); try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch {} await api('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: $('aSym').value, price: +$('aPrice').value, direction: $('aDir').value, note: $('aNote').value }) }); renderAlerts(); };
 }
 
+const etToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const sgnR = v => (v == null ? '–' : (v > 0 ? '+' : '') + v + 'R');
+function digestHtml(d) {
+  if (!d) return '';
+  let h = '<h3>Where the mistakes were</h3><p class="muted">Week of ' + esc(d.week.from) + ', counted by code from your journal.</p>';
+  if (!d.trades) return h + '<p class="muted">No trades this week yet.</p>';
+  if (!d.mistakes.length) h += '<p>No mistakes recorded this week.</p>';
+  else h += '<div class="rowset">' + d.mistakes.map(m => '<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span class="name"><b>' + esc(m.label) + '</b><small>' + m.trades + ' trade' + (m.trades === 1 ? '' : 's') + '. ' + esc(m.examples.join('; ')) + '</small></span><span class="val num down">' + sgnR(m.totalR) + '</span></div>').join('') + '</div><p>' + esc(d.withoutMistakesNote) + '</p>';
+  const feel = d.byEmotion.filter(e => e.name !== '(blank)');
+  if (feel.length) h += '<h3>By how you felt</h3><div class="rowset">' + feel.map(e => '<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><span class="name"><b>' + esc(e.name) + '</b><small>' + e.trades + ' trade' + (e.trades === 1 ? '' : 's') + '</small></span><span class="val num ' + (e.totalR >= 0 ? 'up' : 'down') + '">' + sgnR(e.totalR) + '</span></div>').join('') + '</div>';
+  if (d.notes.length) h += '<p class="muted">' + d.notes.map(esc).join(' ') + '</p>';
+  return h;
+}
+
 async function renderJournal() {
   const which = S.jWhich || 'mine';
   const r = await api('/api/journal?which=' + which), s = r.stats;
+  const dg = await api('/api/digest?which=' + which + (which === 'sample' ? '&asOf=2026-01-09' : '')).catch(() => null);
   P('<div class="seg" style="display:flex;margin-bottom:12px"><button type="button" style="flex:1" data-jw="mine" aria-pressed="' + (which === 'mine') + '">My trades</button><button type="button" style="flex:1" data-jw="sample" aria-pressed="' + (which === 'sample') + '">Practice week</button></div>'
     + (which === 'sample' ? '<p class="muted">Fictional trades with mistakes planted in them. Ask your AI to find them.</p>' : '')
     + '<div class="stats"><div class="stat"><b class="num">' + s.trades + '</b><span>Trades</span></div><div class="stat"><b class="num">' + (s.totalR >= 0 ? '+' : '') + s.totalR + 'R</b><span>Total result</span></div><div class="stat"><b class="num">' + (s.winRate == null ? '–' : s.winRate + '%') + '</b><span>Winners</span></div><div class="stat"><b class="num">' + s.ruleBreaks + '</b><span>Rule breaks (' + s.rLostOnBreaks + 'R)</span></div></div>'
+    + '<div class="stats"><div class="stat"><b class="num">' + (s.expectancyR == null ? '–' : (s.expectancyR >= 0 ? '+' : '') + s.expectancyR + 'R') + '</b><span>Average per trade</span></div><div class="stat"><b class="num">' + (s.profitFactor == null ? '–' : s.profitFactor) + '</b><span>Profit factor</span></div><div class="stat"><b class="num">' + (s.avgWinR == null ? '–' : '+' + s.avgWinR + 'R') + '</b><span>Average win</span></div><div class="stat"><b class="num">' + (s.avgLossR == null ? '–' : s.avgLossR + 'R') + '</b><span>Average loss</span></div></div>'
+    + (s.rowsSkipped ? '<p class="muted">' + s.rowsSkipped + ' journal row' + (s.rowsSkipped === 1 ? '' : 's') + ' could not be read, so the numbers leave them out.</p>' : '')
+    + digestHtml(dg)
     + (r.rows.length ? '<div class="scroll"><table class="tbl num"><tr><th>Date</th><th>Trade</th><th>R</th><th>Rules</th><th>Felt</th></tr>' + r.rows.slice().reverse().map(x => '<tr><td>' + esc(x.date.slice(5)) + '</td><td><b>' + esc(x.symbol) + '</b> ' + esc(x.side) + '</td><td class="' + (parseFloat(x.result_r) >= 0 ? 'up' : 'down') + '">' + esc(x.result_r) + '</td><td>' + (x.rule_followed === 'no' ? '<span class="down">broke</span>' : esc(x.rule_followed)) + '</td><td>' + esc(x.emotion) + '</td></tr>').join('') + '</table></div>' : '')
-    + (which === 'mine' ? '<h3>Log a trade</h3><form class="form" id="jAdd"><div class="two"><label>Date<input name="date" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></label><label>Symbol<input name="symbol" value="' + esc(S.symbol) + '"></label></div><div class="two"><label>Side<select name="side"><option>long</option><option>short</option></select></label><label>Result (R)<input name="result_r" inputmode="decimal" placeholder="e.g. 1.5 or -1"></label></div><div class="two"><label>Entry<input name="entry" inputmode="decimal"></label><label>Exit<input name="exit" inputmode="decimal"></label></div><div class="two"><label>Followed my rules?<select name="rule_followed"><option>yes</option><option>no</option></select></label><label>How I felt<input name="emotion" placeholder="calm, rushed…"></label></div><label>Setup and notes<input name="notes"></label><button class="primary">Add to journal</button></form>' : '')
-    + '<div class="rowset" style="margin-top:12px"><div class="prompt"><span><q>Review my week</q><small>Top three leaks, with the trades that prove them</small></span>' + copyBtn('Read my journal with journal_get' + (which === 'sample' ? ' (which: sample)' : '') + '. Using only that data: 1) name my top three leaks (overtrading, revenge trades, early exits, rule breaks), each with the rows that prove it; 2) total R, win rate, number of rule breaks, R lost on rule-break trades; 3) one specific rule or habit change for next week. Do not guess at anything not in the data.') + '</div></div>'
+    + (which === 'mine' ? '<h3>Log a trade</h3><form class="form" id="jAdd"><div class="two"><label>Date<input name="date" type="date" value="' + etToday() + '"></label><label>Symbol<input name="symbol" value="' + esc(S.symbol) + '"></label></div><div class="two"><label>Side<select name="side"><option>long</option><option>short</option></select></label><label>Result (R)<input name="result_r" inputmode="decimal" placeholder="e.g. 1.5 or -1"></label></div><div class="two"><label>Entry<input name="entry" inputmode="decimal"></label><label>Exit<input name="exit" inputmode="decimal"></label></div><div class="two"><label>Followed my rules?<select name="rule_followed"><option>yes</option><option>no</option></select></label><label>How I felt<input name="emotion" placeholder="calm, rushed…"></label></div><label>Setup and notes<input name="notes"></label><button class="primary">Add to journal</button></form>' : '')
+    + '<div class="rowset" style="margin-top:12px"><div class="prompt"><span><q>Review my week</q><small>Top three leaks, with the trades that prove them</small></span>' + copyBtn('Run weekly_digest' + (which === 'sample' ? ' with which sample and asOf 2026-01-09' : '') + '. Using only those numbers: explain in plain words where my mistakes were made and what each cost me in R, point to the trades that prove it, and suggest ONE rule or habit change for next week. Do not guess at anything the numbers do not show.') + '</div></div>'
     + '<p class="muted" style="margin-top:10px">Your journal is data/journal.csv. It opens in Excel or Google Sheets too.</p>');
   const f = $('jAdd'); if (f) f.onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); for (const k of ['entry', 'exit', 'result_r']) d[k] = d[k] === '' ? undefined : +d[k]; await api('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); renderJournal(); };
 }

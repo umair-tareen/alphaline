@@ -14,6 +14,12 @@ import { listAlerts, addAlert, removeAlert, markTriggered } from './lib/alerts.j
 import { scanList } from './lib/scan.js';
 import { getNews } from './lib/news.js';
 import { journalRows, journalStats, addTrade } from './lib/journal.js';
+import { circuitBreaker } from './lib/breaker.js';
+import { riskToday } from './lib/exposure.js';
+import { getBreadth } from './lib/breadth.js';
+import { weeklyDigest } from './lib/digest.js';
+import { riskConfig } from './lib/risk.js';
+import { todayET } from './lib/time.js';
 import { PROVIDERS } from './lib/bars.js';
 import { spawn } from 'node:child_process';
 
@@ -64,7 +70,11 @@ const routes = {
   'POST /api/alerts': async (_q, res, req) => send(res, 200, addAlert(await body(req))),
   'DELETE /api/alerts': (q, res) => send(res, 200, { removed: removeAlert(q.get('id')) }),
   'POST /api/alerts/triggered': (q, res) => send(res, 200, markTriggered(q.get('id'), +q.get('price'))),
-  'GET /api/journal': (q, res) => { const rows = journalRows(q.get('which') || 'mine'); send(res, 200, { rows, stats: journalStats(rows) }); },
+  'GET /api/journal': (q, res) => { const rows = journalRows(q.get('which') || 'mine'); send(res, 200, { rows, stats: journalStats(rows, q.get('which') || 'mine') }); },
+  'GET /api/risk': async (q, res) => send(res, 200, await riskToday({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
+  'GET /api/breaker': (q, res) => send(res, 200, circuitBreaker({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
+  'GET /api/breadth': async (_q, res) => send(res, 200, await getBreadth({ today: todayET(), weakBelowPct: riskConfig().breadthWeakBelowPct })),
+  'GET /api/digest': (q, res) => send(res, 200, weeklyDigest({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'POST /api/journal': async (_q, res, req) => send(res, 200, { row: addTrade(await body(req)) }),
   'DELETE /api/drawings/mine': (q, res) => send(res, 200, { removed: clearDrawings(q.get('symbol'), 'you') }),
   'POST /api/drawings': async (q, res, req) => send(res, 200, addDrawing(q.get('symbol'), { ...(await body(req)), source: 'you' })),

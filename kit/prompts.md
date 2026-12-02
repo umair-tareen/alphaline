@@ -13,10 +13,16 @@ Read my rules with rules_get. Then mark today's key levels on [SPY] using only w
 Read my rules with rules_get, then run scan_watchlist. Score every symbol against each of my rules, show pass or fail per rule, and give me a top 5 ranked by how many rules pass. Use only the numbers the scan returns.
 
 ## Weekly journal review
-Read my journal with journal_get. Using only that data: 1) name my top three leaks (overtrading, revenge trades, early exits, rule breaks), each with the rows that prove it; 2) total R, win rate, number of rule breaks, R lost on rule-break trades; 3) one specific rule or habit change for next week. Don't guess at anything not in the data.
+Run weekly_digest. Using only those numbers: 1) tell me in plain words where my mistakes were made and what each one cost me in R, with the trades that show it; 2) compare my results when I followed my rules and when I did not (journal_stats); 3) suggest ONE rule or habit change for next week. Don't guess at anything the numbers don't show.
+
+## Am I allowed to trade today?
+Run risk_today. Tell me what my rules say about today in two sentences: whether I can trade, how much to risk per trade, and why. Facts and my rules only, no predictions.
+
+## Size a futures trade
+Size [ES] long at [entry] with a stop at [stop] using futures_size. If it says zero contracts, show me the micro it suggests and what the risk is per contract.
 
 ## Check a trade before I take it
-Run my checklist (kit/risk-checklist.md) on this idea: [symbol, long/short, entry, stop]. Use rules_get, news_get, journal_get and risk_size. If any answer is no, say BLOCKED and name the reason.
+Run pretrade_gate on this idea: [symbol, long/short, entry, stop]. Size it first with risk_size (or futures_size) and pass the shares or contracts. Ask me the two questions only I can answer, then give me the result. If it says NO_GO, say BLOCKED and name each failed check.
 
 ## Morning brief
 Read rules_get, brief_get and news_get. Mark my watchlist charts using my rules, then save a morning brief with brief_save: what matters today, my levels, event times, and what would make me sit out. Facts only, no predictions.

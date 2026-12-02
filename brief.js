@@ -5,6 +5,7 @@ import { ensureDirs, loadConfig } from './lib/config.js';
 import { autoMark, briefPath } from './lib/desk.js';
 import { getNews } from './lib/news.js';
 import { todayET } from './lib/time.js';
+import { riskToday } from './lib/exposure.js';
 
 ensureDirs();
 const cfg = loadConfig();
@@ -14,6 +15,16 @@ const news = await getNews(cfg.watchlist);
 const todays = news.calendar.filter(e => e.today);
 lines.push('## Scheduled news today (New York time)');
 lines.push(todays.length ? todays.map(e => `- **${e.timeET}** ${e.event} (${e.impact}${e.forecast ? ', forecast ' + e.forecast : ''}${e.previous ? ', previous ' + e.previous : ''})`).join('\n') : '- No high or medium impact US events today.');
+lines.push('');
+
+lines.push('## Risk today (your rules)');
+try {
+  const rk = await riskToday({ which: 'mine', asOf: todayET() });
+  lines.push(`- ${rk.headline}`);
+  for (const r of rk.reasons) lines.push(`- ${r.text}`);
+  if (rk.breadth?.available) lines.push(`- ${rk.breadth.sentence} (${rk.breadth.source}, as of ${rk.breadth.dataDate})`);
+  for (const n of rk.notes) lines.push(`- _${n}_`);
+} catch (e) { lines.push(`- Could not work out today's risk (${e.message})`); }
 lines.push('');
 
 lines.push('## Levels');

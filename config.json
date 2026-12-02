@@ -57,5 +57,21 @@
   "account": {
     "size": 10000,
     "riskPct": 1
+  },
+  "risk": {
+    "maxTradesPerDay": 3,
+    "dailyLossR": 2,
+    "losingStreakN": 2,
+    "weeklyLossR": 5,
+    "monthlyLossR": 8,
+    "newsWindowMin": 15,
+    "maxPositionPct": 100,
+    "blockSameDayReentryAfterLoss": true,
+    "breadthWeakBelowPct": 50,
+    "postureMultiplier": {
+      "normal": 1,
+      "reduced": 0.5,
+      "none": 0
+    }
   }
 }

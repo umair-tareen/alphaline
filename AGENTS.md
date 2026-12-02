@@ -27,6 +27,14 @@ When the trader asks what you would mark, or the rules are unclear, draw with `s
 - `risk_size` sizes positions. Never size a trade yourself.
 - The pre-trade checklist is kit/risk-checklist.md: any "no" means BLOCKED.
 
+## Risk tools (all calculated by code, all advisory; the desk is still read-only)
+- `journal_stats`: win rate, expectancy, profit factor, rule breaks. `weekly_digest`: where the mistakes were and what they cost in R. Explain the numbers and suggest ONE change; never invent a cause the numbers do not show. Under 20 trades, call patterns "things to watch".
+- `circuit_breaker`: is new risk allowed today (trades per day, daily/weekly/monthly loss in R, losing-streak cooldown). `risk_today`: the day's posture (normal, reduced, none) and the risk % per trade. Say "your rules say", never predict the market. Limits are in config.json under "risk".
+- `market_breadth`: free S&P 500 breadth facts from TraderMonty. Always say where it came from and how old it is. Facts, not a forecast.
+- `futures_size`: contracts from the stop (ES, NQ, GC, 6E, micros MES MNQ MYM M2K MGC MCL...). It rounds down. If it says 0 contracts, report that and the micro it suggests; never round up to 1.
+- `pretrade_gate`: run it before any trade idea. Size first (`risk_size` or `futures_size`) and pass shares or contracts. NO_GO means blocked. Ask the trader the two judgment questions (`entryMatchesRules`, `stopAtChartLevel`) and pass THEIR answers; never answer them yourself. Decisions are logged to data/gate-log.jsonl.
+- `risk_size` warns when a position is bigger than the account. Pass those warnings on.
+
 ## The trader's own drawings and alerts
 - Marks with source "you" were drawn by the trader. Read them as part of their plan; never remove or move them unless asked.
 - `alert_set` / `alert_list` / `alert_remove` manage price alerts; the chart page rings when price gets there.

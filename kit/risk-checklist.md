@@ -1,12 +1,17 @@
 # My pre-trade checklist
 
-Your AI runs this before every trade idea. Any "no" means the trade is blocked, not just warned about.
+Your AI runs this before every trade idea with `pretrade_gate`. Any "no" means the trade is blocked, not just warned about.
 
-1. Does the setup match an entry rule in my-rules.md, word for word? (yes / no)
-2. Is there a scheduled high-impact US release in the next 15 minutes? (news_get) (must be no)
-3. Have I already taken my max trades today? (journal) (must be no)
-4. Have I hit my daily stop? (journal) (must be no)
-5. Is the stop at a level on my chart, not a round number I picked? (yes / no)
-6. Position size comes from risk_size, never from a feeling. (yes / no)
+**Checked by code** (from your journal, your limits in config.json and the news calendar, so nobody can just say "yes"):
+1. Daily loss limit not hit, and trades left today
+2. No losing-streak cooldown, and no weekly or monthly stop hit
+3. No high-impact US release within 15 minutes
+4. Not re-entering a symbol that already stopped you out today
+5. A stop is set, and the size fits your risk rule and your account (use `risk_size` or `futures_size`)
 
-Change the list to match your rules. Keep it short enough to run in 30 seconds.
+**Only you can answer:**
+6. Does the setup match an entry rule in my-rules.md, word for word? (yes / no)
+7. Is the stop at a level on my chart, not a round number I picked? (yes / no)
+
+Result: GO, REVIEW_REQUIRED (something could not be checked) or NO_GO (something failed).
+Change the limits in config.json under "risk". Keep your own list short enough to run in 30 seconds.

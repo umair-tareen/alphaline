@@ -12,7 +12,15 @@ import { fmtET, parseTime } from './lib/time.js';
 import { loadIndicators, saveIndicators, CUSTOM_DIR } from './lib/indicators.js';
 import { scanList } from './lib/scan.js';
 import { listAlerts, addAlert, removeAlert } from './lib/alerts.js';
-import { readJournal, addTrade, sizePosition } from './lib/journal.js';
+import { readJournal, addTrade, sizePosition, journalRows, journalStats } from './lib/journal.js';
+import { circuitBreaker } from './lib/breaker.js';
+import { riskToday } from './lib/exposure.js';
+import { runGate } from './lib/gate.js';
+import { sizeFutures, listSpecs, MICRO_NOTE } from './lib/futures.js';
+import { getBreadth } from './lib/breadth.js';
+import { weeklyDigest } from './lib/digest.js';
+import { riskConfig } from './lib/risk.js';
+import { todayET } from './lib/time.js';
 
 ensureDirs();
 const server = new McpServer({ name: 'alphaline', version: '0.1.0' });
@@ -104,7 +112,37 @@ server.tool('journal_add', 'Add one trade to the journal.',
 
 server.tool('risk_size', 'Position size from the risk rule, calculated by code. Defaults come from config.json (account size, risk %).',
   { entry: z.number(), stop: z.number(), account: z.number().optional(), riskPct: z.number().min(0.05).max(5).optional() },
-  wrap(({ entry, stop, account, riskPct }) => { const a = loadConfig().account || {}; return sizePosition({ entry, stop, account: account ?? a.size ?? 10000, riskPct: riskPct ?? a.riskPct ?? 1 }); }));
+  wrap(({ entry, stop, account, riskPct }) => { const c = riskConfig(); return sizePosition({ entry, stop, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct, maxPositionPct: c.maxPositionPct }); }));
+
+const Which = z.enum(['mine', 'sample']).default('mine').describe('"mine" = the trader\'s journal, "sample" = the fictional practice week');
+const AsOf = z.string().optional().describe('A New York date like 2026-01-05. Default: today');
+
+server.tool('journal_stats', 'Journal numbers calculated by code: trades, total R, win rate, average win and loss, expectancy (average R per trade), profit factor, rule breaks and the R lost on them, and how many rows could not be read.',
+  { which: Which }, wrap(({ which }) => journalStats(journalRows(which), which)));
+
+server.tool('circuit_breaker', 'Is new risk allowed today? Checks the trader\'s journal against their limits (trades per day, daily, weekly and monthly loss in R, losing-streak cooldown). Returns TRADING_ALLOWED, COOLDOWN or HALTED with the reasons. Advice for their discipline only. Limits are in config.json under "risk".',
+  { which: Which, asOf: AsOf }, wrap(({ which, asOf }) => circuitBreaker({ which, asOf: asOf || todayET() })));
+
+server.tool('risk_today', 'How much risk today, by the trader\'s own rules: a posture (normal, reduced or none) and the risk % per trade, from the circuit breaker, recent rule breaks, free market breadth data and high-impact news today. Report it as "your rules say", never as a forecast.',
+  { which: Which, asOf: AsOf }, wrap(({ which, asOf }) => riskToday({ which, asOf: asOf || todayET() })));
+
+server.tool('market_breadth', 'Free market breadth facts for the S&P 500: % of stocks above their 200-day and 50-day averages and whether the 8-day average of that is rising or falling. Data from TraderMonty. Facts only, not a forecast; say where the data came from and how old it is.',
+  {}, wrap(() => getBreadth({ today: todayET(), weakBelowPct: riskConfig().breadthWeakBelowPct })));
+
+server.tool('pretrade_gate', 'Run the pre-trade check before the trader places a trade by hand. Computes the daily stop, trades left, cooldown, news window, same-day re-entry after a loss, size against the risk rule and position size from the journal and calendar; only entryMatchesRules and stopAtChartLevel are the trader\'s own answers. Returns GO, REVIEW_REQUIRED or NO_GO. Ask the trader those two questions; never answer them for them. Size first with risk_size or futures_size and pass the shares or contracts. It cannot place or stop an order.',
+  { symbol: z.string(), side: z.enum(['long', 'short']).optional(), entry: z.number(), stop: z.number(), shares: z.number().optional(), contracts: z.number().optional(), futuresSymbol: z.string().optional().describe('e.g. MES, with contracts'),
+    entryMatchesRules: z.boolean().optional().describe('The TRADER\'s answer: does the setup match an entry rule in my-rules.md?'), stopAtChartLevel: z.boolean().optional().describe('The TRADER\'s answer: is the stop at a level on the chart?'),
+    which: Which, asOf: AsOf.describe('Only for practice with which=sample. Leave empty for real trades'), log: z.boolean().default(true).describe('Record the decision in data/gate-log.jsonl') },
+  wrap(({ which, log, asOf, ...input }) => runGate(input, { which, log, asOf })));
+
+server.tool('futures_size', 'Contracts for a futures trade from the stop, using each contract\'s multiplier and tick size (ES, NQ, YM, RTY, GC, CL, 6E, micros MES MNQ MYM M2K MGC MCL and more). Rounds down, never up; if one contract risks more than the budget it returns 0 and suggests the micro. ' + MICRO_NOTE,
+  { symbol: z.string().describe('ES, MES, NQ, GC, 6E, /ESZ6 ...'), entry: z.number(), stop: z.number(), account: z.number().optional(), riskPct: z.number().min(0.05).max(5).optional() },
+  wrap(({ symbol, entry, stop, account, riskPct }) => { const c = riskConfig(); return sizeFutures({ symbol, entry, stop, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct }); }));
+
+server.tool('futures_specs', 'Futures contracts the sizer knows: dollars per point, tick size, tick value, and the micro for each. ' + MICRO_NOTE, {}, wrap(() => listSpecs()));
+
+server.tool('weekly_digest', 'The weekly digest: trades, R, win rate, expectancy, profit factor, and where the mistakes were (rule breaks, overtrading, re-entering after a loss, no stop, oversize, no setup) with the R they cost, plus results by setup and by emotion. Calculated by code; you explain it and suggest ONE change, using only these numbers.',
+  { which: Which, asOf: AsOf.describe('Any date in the week to review (default: today)') }, wrap(({ which, asOf }) => weeklyDigest({ which, asOf: asOf || todayET() })));
 
 server.tool('alert_set', 'Set a price alert. The chart page plays a sound and shows a notification when price crosses it.',
   { symbol: Sym, price: z.number(), direction: z.enum(['above', 'below']), note: z.string().max(80).optional() }, wrap(a => addAlert(a)));

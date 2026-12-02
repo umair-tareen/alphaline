@@ -23,6 +23,12 @@ Made by [Alpha Trading Pros](https://alphatradingpros.com). For learning only, n
 - Every mark has a plain-English name and a one-line explanation, written for people new to trading
 - A **Today** panel that describes the day in plain sentences (facts, never forecasts) and a morning brief with the day's scheduled US economic news
 - Volume profile, VWAP, Bollinger Bands, SMA and RSI one switch away
+- **Risk tools that keep you honest** (all calculated by code, none can touch an order):
+  - **Journal stats and a weekly digest**: win rate, average per trade, profit factor, and where your mistakes were made and what each cost you in R
+  - **Circuit breaker and "risk today"**: trades per day, daily, weekly and monthly loss limits and a losing-streak cooldown, from your own journal. Set the limits in `config.json`
+  - **Pre-trade gate**: GO, REVIEW or NO_GO before you place a trade, checked against your journal, the news calendar and your risk rule
+  - **Futures position sizer**: contracts from your stop for ES, NQ, GC, 6E and more, with micros. It rounds down and suggests the micro when one contract is too big
+  - **Market breadth**: free daily S&P 500 breadth facts, credited to TraderMonty
 - **Read-only by design.** There is no way for the app or the AI to place a trade
 
 ## Your AI, your chart
@@ -81,4 +87,4 @@ Free TradingView users began reporting a cap of about 30 chart drawings in Novem
 | `data/` | Prices, drawings, briefs, imports. Delete it any time to start fresh |
 
 ## Licence
-MIT for Alphaline's code. Charts are drawn with [KLineChart](https://github.com/klinecharts/KLineChart) (Apache 2.0). See NOTICE.
+MIT for Alphaline's code. The risk tools are adapted from [claude-trading-skills](https://github.com/tradermonty/claude-trading-skills) by TraderMonty (MIT). Charts are drawn with [KLineChart](https://github.com/klinecharts/KLineChart) (Apache 2.0). See NOTICE.
