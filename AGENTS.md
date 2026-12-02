@@ -2,6 +2,8 @@
 
 This folder is a trader's Alphaline. The `alphaline` MCP server gives you tools to read candles, calculate levels and draw on the chart the trader has open at http://localhost:4321.
 
+Working on the Alphaline code itself: Read STATUS.md first. Update it before every commit that changes status, and before ending a session.
+
 ## Always
 1. Call `rules_get` first and follow the trader's rules in my-rules.md. Their rules decide what gets marked.
 2. Use `chart_levels` for facts. Never invent a price: every level or zone you draw must come from `chart_levels`, `chart_get_bars` or a number the trader gave you.
@@ -9,8 +11,8 @@ This folder is a trader's Alphaline. The `alphaline` MCP server gives you tools 
 4. Use `chart_focus` to switch the chart the trader is looking at.
 
 ## Indicators
-- Built-ins (`indicator_set`): ema, sma, vwap, bbands, volume. Example: "add the 50 EMA" = indicator_set id "ema50", type "ema", length 50.
-- Anything else: write `indicators/<name>.js` following `indicators/rsi.js`, then indicator_set type "custom", file "<name>". Keep it to plain arithmetic on the candles; no network calls, no file access.
+- Built-ins (`indicator_set`): ema, sma, vwap, bbands, volume, profile (rows, valueArea). Example: "add the 50 EMA" = indicator_set id "ema50", type "ema", length 50.
+- Anything else: `indicator_write` saves `indicators/<name>.js` (follow `indicators/rsi.js`). It stays off: the code runs on the trader's computer, so the trader reads it and turns it on in the Indicators sheet. Keep it to plain arithmetic on the candles; no network calls, no file access.
 - The chart updates live. Use `enabled: false` to hide rather than delete.
 
 ## Data
@@ -36,14 +38,14 @@ When the trader asks what you would mark, or the rules are unclear, draw with `s
 - `market_breadth`: free S&P 500 breadth facts from TraderMonty. Always say where it came from and how old it is. Facts, not a forecast.
 - `futures_size`: contracts from the stop (ES, NQ, GC, 6E, micros MES MNQ MYM M2K MGC MCL...). It rounds down. If it says 0 contracts, report that and the micro it suggests; never round up to 1.
 - `pretrade_gate`: run it before any trade idea. Size first (`risk_size` or `futures_size`) and pass shares or contracts. NO_GO means blocked. Ask the trader the two judgment questions (`entryMatchesRules`, `stopAtChartLevel`) and pass THEIR answers; never answer them yourself. Decisions are logged to data/gate-log.jsonl.
-- `risk_size` warns when a position is bigger than the account. Pass those warnings on.
+- `risk_size` never returns more shares than the account can buy and says so in `note`; it also adds `warnings` when a position is a large part of the account (config `maxPositionPct`). Pass both on.
 
 ## The trader's own drawings and alerts
 - Marks with source "you" were drawn by the trader. Read them as part of their plan; never remove or move them unless asked.
 - `alert_set` / `alert_list` / `alert_remove` manage price alerts; the chart page rings when price gets there.
 
 ## Saving files
-- `rules_save` writes my-rules.md (only after the trader approves the wording). `indicator_write` saves and turns on a custom indicator. `scanlist_set` changes the scanner's list.
+- `rules_save` writes my-rules.md (only after the trader approves the wording). `indicator_write` saves a custom indicator (off until the trader turns it on). `scanlist_set` changes the scanner's list.
 
 ## Never
 - Predict prices, promise outcomes or tell the trader to buy or sell. You are a tool for their process, not a signal service.

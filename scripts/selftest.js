@@ -41,7 +41,7 @@ must(es.contracts === 0 && es.tryMicro?.symbol === 'MES' && es.tryMicro.contract
 const mes = await J('futures_size', { symbol: 'MES', entry: 5000, stop: 4990 });
 must(mes.contracts === 2 && mes.riskAtThatSize === 100, 'futures_size: MES sizes to 2 contracts risking $100');
 const big = await J('risk_size', { entry: 500, stop: 499.5 });
-must(big.shares === 200 && big.warnings?.length && big.sharesThatFit === 20, 'risk_size: warns when the position is bigger than the account');
+must(big.shares === 20 && /account can only buy 20/.test(big.note || ''), 'risk_size: never more shares than the account can buy, and says so');
 const lk = await J('leak_finder', { which: 'quarter' });
 must(lk.enough && lk.leaks[0]?.id === 'trade_no:4th-6th' && lk.leaks[0].confidence === 'solid', 'leak_finder: the practice quarter shows the 4th-6th trade of the day as a clear leak');
 const lk2 = await J('leak_finder', { which: 'sample' });

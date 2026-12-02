@@ -9,7 +9,7 @@ import { addDrawing, listDrawings, removeDrawing, clearDrawings } from './lib/st
 import { autoMark, levelsFor, setFocus, readBrief, saveBrief, readRules } from './lib/desk.js';
 import { getNews } from './lib/news.js';
 import { fmtET, parseTime } from './lib/time.js';
-import { loadIndicators, saveIndicators, CUSTOM_DIR } from './lib/indicators.js';
+import { loadIndicators, updateIndicators, CUSTOM_DIR } from './lib/indicators.js';
 import { scanList } from './lib/scan.js';
 import { listAlerts, addAlert, removeAlert } from './lib/alerts.js';
 import { readJournal, addTrade, sizePosition, journalRows, journalStats } from './lib/journal.js';
@@ -27,10 +27,14 @@ import { todayET } from './lib/time.js';
 
 ensureDirs();
 const server = new McpServer({ name: 'alphaline', version: '0.1.0' });
+// --morning: the unattended morning run reads news headlines, so it only gets the read and draw tools, whatever AI runs it.
+const MORNING_TOOLS = new Set(['rules_get', 'brief_get', 'news_get', 'chart_get_bars', 'chart_levels', 'chart_list_drawings', 'chart_auto_mark',
+  'chart_draw_level', 'chart_draw_zone', 'chart_add_note', 'chart_focus', 'scan_watchlist', 'indicator_list', 'data_sources', 'brief_save']);
+if (process.argv.includes('--morning')) { const add = server.tool.bind(server); server.tool = (name, ...rest) => (MORNING_TOOLS.has(name) ? add(name, ...rest) : undefined); }
 const text = v => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v, null, 2) }] });
 const wrap = fn => async args => { try { return text(await fn(args)); } catch (e) { return { ...text('Error: ' + e.message), isError: true }; } };
 const Sym = z.string().describe('Ticker, e.g. SPY');
-const TF = z.enum(['5m', '15m', '1h', '1d']);
+const TF = z.enum(['5m', '15m', '1h', '4h', '1d']);
 const Color = z.string().optional().describe('Optional CSS colour; leave empty to use the colour for the kind');
 const Suggest = z.boolean().default(false).describe('true = show as a suggestion the trader can Keep or dismiss on the desk');
 const sug = s => (s ? { status: 'suggested' } : {});
@@ -43,7 +47,7 @@ server.tool('chart_get_bars', 'Recent candles for a symbol (times in New York ti
     return `${r.symbol} ${timeframe} from ${providerInfo().label}${r.stale ? ' (STALE copy: ' + r.error + ')' : ''}\ntime ET | open high low close | volume\n` + rows.join('\n');
   }));
 
-server.tool('chart_levels', 'Calculated facts: prior day high/low/close, premarket high/low, open, opening gap, VWAP, ATR, unfilled 15m fair value gaps and daily support/resistance zones. Calculated by code, not guessed.',
+server.tool('chart_levels', 'Calculated facts: prior day high/low/close, premarket high/low, open, opening gap, VWAP, ATR, unfilled 15m fair value gaps and daily support/resistance zones. Calculated by code, not guessed. Pass on any "warnings" and "clipped" (prints left out as bad) to the trader.',
   { symbol: Sym }, wrap(({ symbol }) => levelsFor(symbol)));
 
 server.tool('chart_auto_mark', 'Draw the calculated levels, gaps and zones on the chart (replaces earlier auto marks, keeps yours).',
@@ -80,24 +84,26 @@ server.tool('indicator_list', 'Indicators on the chart (indicators.json) and the
     return { indicators: loadIndicators(), customFiles: files };
   }));
 
-server.tool('indicator_set', 'Add or change an indicator (the chart updates live). Built-in types: ema, sma (length), vwap, bbands (length, mult), volume (avgLength, highlightAbove, highlightColor). For anything else write indicators/<name>.js (see indicators/rsi.js) and use type "custom" with file "<name>".',
+server.tool('indicator_set', 'Add or change an indicator (the chart updates live). Built-in types: ema, sma (length), vwap, bbands (length, mult), volume (avgLength, highlightAbove, highlightColor), profile (rows, valueArea). For anything else use indicator_write; the trader turns custom code on.',
   { id: z.string().regex(/^[a-zA-Z0-9_-]+$/).describe('e.g. ema50'), type: z.enum(['ema', 'sma', 'vwap', 'bbands', 'volume', 'profile', 'custom']).optional(),
     rows: z.number().int().min(8).max(80).optional(), valueArea: z.number().min(0.5).max(0.95).optional(),
     length: z.number().int().min(1).max(500).optional(), mult: z.number().optional(), color: z.string().optional(), width: z.number().int().min(1).max(4).optional(),
     enabled: z.boolean().optional(), pane: z.enum(['price', 'lower']).optional(), label: z.string().optional(), file: z.string().optional(), params: z.record(z.any()).optional(),
     avgLength: z.number().int().optional(), highlightAbove: z.boolean().optional(), highlightColor: z.string().optional() },
-  wrap(({ id, ...patch }) => {
-    const list = loadIndicators();
+  wrap(({ id, ...patch }) => updateIndicators(list => {
     const i = list.findIndex(x => x.id === id);
     if (i < 0 && !patch.type) throw new Error('New indicator needs a type');
     const next = i < 0 ? { id, enabled: true, ...patch } : { ...list[i], ...patch };
+    // Custom indicator code runs inside the desk server, so only the trader switches new or changed code on.
+    const prev = list[i], file = x => x && (x.file || x.id);
+    if (next.type === 'custom' && next.enabled !== false && !(prev?.type === 'custom' && prev.enabled !== false && file(prev) === file(next)))
+      throw new Error(`Custom indicator code runs on this computer, so the trader turns it on in the Indicators sheet after reading indicators/${file(next)}.js.`);
     if (i < 0) list.push(next); else list[i] = next;
-    saveIndicators(list);
     return next;
-  }));
+  })));
 
 server.tool('indicator_remove', 'Remove an indicator from the chart (use indicator_set enabled:false to just hide it).', { id: z.string() },
-  wrap(({ id }) => { const list = loadIndicators(); const left = list.filter(x => x.id !== id); saveIndicators(left); return { removed: list.length - left.length }; }));
+  wrap(({ id }) => updateIndicators(list => { const n = list.length; list.splice(0, n, ...list.filter(x => x.id !== id)); return { removed: n - list.length }; })));
 
 server.tool('data_sources', 'Data sources available (built-in, CSV imports and plug-ins in providers/), which one is active, and which need setup.', {},
   wrap(async () => ({ active: providerInfo(), sources: await listProviders() })));
@@ -113,9 +119,9 @@ server.tool('journal_add', 'Add one trade to the journal.',
     result_r: z.number().optional(), setup: z.string().optional(), rule_followed: z.enum(['yes', 'no']).optional(), emotion: z.string().optional(), notes: z.string().optional() },
   wrap(t => 'Added: ' + addTrade(t)));
 
-server.tool('risk_size', 'Position size from the risk rule, calculated by code. Defaults come from config.json (account size, risk %).',
-  { entry: z.number(), stop: z.number(), account: z.number().optional(), riskPct: z.number().min(0.05).max(5).optional() },
-  wrap(({ entry, stop, account, riskPct }) => { const c = riskConfig(); return sizePosition({ entry, stop, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct, maxPositionPct: c.maxPositionPct }); }));
+server.tool('risk_size', 'Position size from the risk rule, calculated by code. Defaults come from config.json (account size, risk %). Never more shares than the account can buy, and it warns when a position is a large part of the account; the result says which side it assumed.',
+  { entry: z.number().positive(), stop: z.number().positive(), side: z.enum(['long', 'short']).optional().describe('long needs the stop below entry, short above; inferred from the stop when left out'), account: z.number().positive().optional(), riskPct: z.number().min(0.05).max(5).optional() },
+  wrap(({ entry, stop, side, account, riskPct }) => { const c = riskConfig(); return sizePosition({ entry, stop, side, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct, maxPositionPct: c.maxPositionPct }); }));
 
 const Which = z.enum(['mine', 'sample', 'quarter']).default('mine').describe('"mine" = the trader\'s journal, "sample" = the fictional practice week, "quarter" = a fictional 197-trade practice quarter');
 const AsOf = z.string().optional().describe('A New York date like 2026-01-05. Default: today');
@@ -186,21 +192,26 @@ server.tool('rules_save', 'Save the trader\'s rules to my-rules.md (replaces the
     fs.writeFileSync(f, markdown); return 'Saved my-rules.md (previous version in my-rules.md.bak).';
   }));
 
-server.tool('indicator_write', 'Save a custom indicator file (indicators/<name>.js) and turn it on. Code must follow indicators/rsi.js: export default { label, pane, compute(bars) } returning [{ time, value }]. Plain arithmetic on candles only: no imports, network or file access.',
+server.tool('indicator_write', 'Save a custom indicator file (indicators/<name>.js). It is saved OFF: the code runs on the trader\'s computer with no sandbox, so the trader reads it and turns it on in the Indicators sheet. Code must follow indicators/rsi.js: export default { label, pane, compute(bars) } returning [{ time, value }]. Plain arithmetic on candles only: no imports, network or file access.',
   { name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,40}$/), code: z.string().min(20).max(20000), pane: z.enum(['price', 'lower']).default('lower'), color: z.string().optional() },
   wrap(async ({ name, code, pane, color }) => {
-    if (/\b(import|require|process|fetch|child_process|fs)\b/.test(code.replace(/export default/g, ''))) throw new Error('Indicators may only do arithmetic on the candles: no import, require, process, fetch or file access.');
+    // A basic check only, not a sandbox: the trader reading the file before turning it on is the real protection.
+    if (/\b(import|require|process|fetch|child_process|fs|eval|Function|globalThis|constructor)\b/.test(code.replace(/export default/g, ''))) throw new Error('Indicators may only do arithmetic on the candles: no import, require, process, fetch, eval, Function, globalThis, constructor or file access.');
     const fs = await import('node:fs'); const path = await import('node:path');
+    // Switch the entry off before the new code lands, so an indicator that was already on never runs unread code.
+    updateIndicators(list => {
+      const item = { id: name, type: 'custom', file: name, pane, color: color || '#a78bfa', width: 1, enabled: false };
+      const i = list.findIndex(x => x.id === name); if (i < 0) list.push(item); else list[i] = { ...list[i], ...item };
+      for (const x of list) if (x.type === 'custom' && x.file === name) x.enabled = false;
+    });
     fs.mkdirSync(CUSTOM_DIR, { recursive: true }); fs.writeFileSync(path.join(CUSTOM_DIR, name + '.js'), code);
-    const list = loadIndicators(); const item = { id: name, type: 'custom', file: name, pane, color: color || '#a78bfa', width: 1, enabled: true };
-    const i = list.findIndex(x => x.id === name); if (i < 0) list.push(item); else list[i] = { ...list[i], ...item };
-    saveIndicators(list); return 'Saved indicators/' + name + '.js and turned it on. Check the chart.';
+    return 'Saved indicators/' + name + '.js. It is off until the trader reads the file and turns it on in the Indicators sheet (the code runs on their computer).';
   }));
 
 server.tool('scanlist_set', 'Replace the scanner\'s symbol list (config.json scanList).', { symbols: z.array(z.string()).min(1).max(60) },
   wrap(async ({ symbols }) => {
-    const path = await import('node:path'); const { ROOT, writeJsonFile } = await import('./lib/config.js');
-    const cfg = loadConfig(); cfg.scanList = symbols.map(s => s.toUpperCase()); writeJsonFile(path.join(ROOT, 'config.json'), cfg);
+    const { updateConfig } = await import('./lib/config.js');
+    const cfg = updateConfig(c => { c.scanList = symbols.map(s => s.toUpperCase()); });
     return 'Scan list is now: ' + cfg.scanList.join(', ');
   }));
 

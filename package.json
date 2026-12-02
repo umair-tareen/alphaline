@@ -13,7 +13,8 @@
     "brief": "node brief.js",
     "schwab-login": "node scripts/schwab-login.js",
     "schwab-trader-login": "node scripts/schwab-login.js --trader",
-    "test": "node scripts/unit.js && node scripts/import-test.js && node scripts/schwab-test.js && node scripts/selftest.js"
+    "test": "node scripts/unit.js && node scripts/risk-test.js && node scripts/import-test.js && node scripts/schwab-test.js && node scripts/selftest.js",
+    "test:unit": "node scripts/unit.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
