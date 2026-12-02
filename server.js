@@ -20,6 +20,7 @@ import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
 import { leakFinder } from './lib/leaks.js';
 import { previewImport, commitImport, TIME_ZONES } from './lib/importer.js';
+import { schwabParsed, schwabAccounts } from './lib/schwab-import.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
 import { PROVIDERS } from './lib/bars.js';
@@ -82,6 +83,13 @@ const routes = {
   'POST /api/journal/import': async (_q, res, req) => {
     const b = await body(req, 8e6);
     const args = { text: String(b.text || ''), format: b.format || 'auto', tz: b.tz || 'America/New_York', riskDollars: b.riskDollars === '' || b.riskDollars == null ? undefined : +b.riskDollars, includeUnsure: !!b.includeUnsure, includeOverlaps: !!b.includeOverlaps };
+    send(res, 200, b.commit ? commitImport(args) : previewImport(args));
+  },
+  'GET /api/schwab/accounts': async (_q, res) => send(res, 200, { accounts: await schwabAccounts() }),
+  'POST /api/journal/import-schwab': async (_q, res, req) => {
+    const b = await body(req);
+    const parsed = await schwabParsed({ account: b.account, start: b.start, end: b.end });
+    const args = { parsed, riskDollars: b.riskDollars === '' || b.riskDollars == null ? undefined : +b.riskDollars, includeUnsure: !!b.includeUnsure, includeOverlaps: !!b.includeOverlaps };
     send(res, 200, b.commit ? commitImport(args) : previewImport(args));
   },
   'POST /api/journal': async (_q, res, req) => send(res, 200, { row: addTrade(await body(req)) }),

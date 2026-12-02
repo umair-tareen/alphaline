@@ -55,3 +55,15 @@ Things to know:
 - **Time zone.** thinkorswim stamps fills with your computer's clock. If you are not in New York, pick your zone in the import box so late-day fills land on the right day.
 - **Left blank on purpose:** stop, setup, how you felt and whether you followed your rules. Fill them in the journal if you want them counted. Imported trades are never flagged as mistakes for those blanks.
 - **Other brokers:** any CSV with the columns `date,time,symbol,side,quantity,price` (optional `fees`) works.
+
+## Import your trades straight from Schwab (read-only)
+This needs a second Schwab developer app from the one used for prices. It is not required: the statement file import above works without it.
+1. At developer.schwab.com create an app with the **Accounts and Trading Production** API (the trade-history one) and wait for Schwab to approve it. Keep the callback URL as `https://127.0.0.1`.
+2. Add its key and secret to `config.local.json`, next to the market-data block:
+   `"schwabTrader": { "appKey": "...", "appSecret": "...", "redirectUri": "https://127.0.0.1" }`
+   (If one app has both APIs you can skip this and it reuses the `schwab` block.)
+3. Run `npm run schwab-trader-login`, open the link, approve, and paste back the address the browser lands on. Schwab asks again every 7 days.
+4. Journal tab, **Import trades**, **Schwab account**: pick the account, type the dates, preview, confirm 1R, add. To try it with no login, pick the practice account.
+
+Alphaline only ever asks Schwab for your account list and your trades. The Trader API can place orders, so a test checks that no order request exists anywhere in the code. The tool shows only the last four digits of your accounts.
+Fills from Schwab say whether they open or close a position. A sale of shares you bought before your start date is reported and left out instead of being treated as a short: start the date range earlier to include it. The endpoint layout follows open-source clients and has not been checked against your account, so the preview shows what was read before anything is written.

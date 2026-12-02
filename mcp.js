@@ -21,6 +21,7 @@ import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
 import { leakFinder } from './lib/leaks.js';
 import { previewImport, commitImport, readStatementFile, listStatementFiles, TIME_ZONES } from './lib/importer.js';
+import { schwabParsed, schwabAccounts } from './lib/schwab-import.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
 
@@ -150,6 +151,18 @@ server.tool('journal_import', 'Import trades from a broker statement into the jo
   wrap(({ file, format, timezone, riskDollars, commit, includeUnsure, includeOverlaps }) => {
     if (!file) return { files: listStatementFiles(), folder: 'data/statements', timeZones: TIME_ZONES, note: 'Put the exported CSV in data/statements, then call again with its name.' };
     const args = { text: readStatementFile(file), format, tz: timezone, riskDollars, includeUnsure, includeOverlaps };
+    if (commit) return commitImport(args);
+    const p = previewImport(args);
+    return { ...p, items: p.items.map(i => ({ date: i.row.date, symbol: i.row.symbol, side: i.row.side, shares: i.row.shares, entry: i.row.entry, exit: i.row.exit, resultR: i.row.result_r, netDollars: i.netDollars, flags: i.flags, willAdd: i.willAdd })) };
+  }));
+
+server.tool('schwab_import', 'Import the trader\'s own trade history straight from Schwab (read-only: Alphaline can read accounts and trades and can never place an order). Share trades only; options and futures are counted and skipped. With no dates it lists the linked accounts (last four digits only). ALWAYS preview first (commit false) and show the trades, the warnings and what 1R is. Schwab gives no stop, so ASK the trader what they risk per trade in dollars and pass it as riskDollars; never choose it. Only commit after they say yes. Schwab says whether each fill opens or closes a position, so a sale of shares held before the start date is reported and left out, not turned into a short; start earlier to include it. Duplicates and days already in the journal are held back. account "@sample" uses a bundled practice history and needs no Schwab login. Needs the trader\'s Schwab Trader API app and "npm run schwab-trader-login".',
+  { account: z.string().optional().describe('Account number from the list (1, 2...), the last four digits, or "@sample"'), start: z.string().optional().describe('First day, YYYY-MM-DD (New York)'), end: z.string().optional().describe('Last day, YYYY-MM-DD'),
+    riskDollars: z.number().optional().describe('What 1R is in dollars. The TRADER must give this. Required to commit'), commit: z.boolean().default(false).describe('false = preview only'),
+    includeUnsure: z.boolean().default(false), includeOverlaps: z.boolean().default(false).describe('Add trades on days and symbols already in the journal because the trader said so') },
+  wrap(async ({ account, start, end, riskDollars, commit, includeUnsure, includeOverlaps }) => {
+    if (account !== '@sample' && (!start || !end)) return { accounts: await schwabAccounts(), note: 'Pick an account and give a start and end date (YYYY-MM-DD).' };
+    const args = { parsed: await schwabParsed({ account, start, end }), riskDollars, includeUnsure, includeOverlaps };
     if (commit) return commitImport(args);
     const p = previewImport(args);
     return { ...p, items: p.items.map(i => ({ date: i.row.date, symbol: i.row.symbol, side: i.row.side, shares: i.row.shares, entry: i.row.entry, exit: i.row.exit, resultR: i.row.result_r, netDollars: i.netDollars, flags: i.flags, willAdd: i.willAdd })) };

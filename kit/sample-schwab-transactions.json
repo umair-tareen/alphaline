@@ -1,0 +1,665 @@
+[
+  {
+    "activityId": 3999,
+    "time": "2026-08-24T13:31:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 39990,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "XOM"
+        },
+        "amount": -100,
+        "cost": 11000,
+        "price": 110,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.35,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4001,
+    "time": "2026-08-24T13:33:05+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40010,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "NVDA"
+        },
+        "amount": 200,
+        "cost": -35280,
+        "price": 176.4,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.7,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4002,
+    "time": "2026-08-24T13:36:41+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40020,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "NVDA"
+        },
+        "amount": 100,
+        "cost": -17615,
+        "price": 176.15,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.35,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4003,
+    "time": "2026-08-24T14:02:19+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40030,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "NVDA"
+        },
+        "amount": -300,
+        "cost": 53205,
+        "price": 177.35,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -1.05,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4004,
+    "time": "2026-08-24T13:47:52+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40040,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "TSLA"
+        },
+        "amount": 150,
+        "cost": -50130,
+        "price": 334.2,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.55,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4005,
+    "time": "2026-08-24T14:15:08+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40050,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "TSLA"
+        },
+        "amount": -75,
+        "cost": 25207.5,
+        "price": 336.1,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.3,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4006,
+    "time": "2026-08-24T14:31:44+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40060,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "TSLA"
+        },
+        "amount": -75,
+        "cost": 25155,
+        "price": 335.4,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.3,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4007,
+    "time": "2026-08-24T14:58:33+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40070,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "AMD"
+        },
+        "amount": -400,
+        "cost": 67120,
+        "price": 167.8,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -1.4,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4008,
+    "time": "2026-08-24T15:20:10+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40080,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "AMD"
+        },
+        "amount": 400,
+        "cost": -66860,
+        "price": 167.15,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -1.4,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4009,
+    "time": "2026-08-24T17:05:27+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40090,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "SPY"
+        },
+        "amount": 100,
+        "cost": -64490,
+        "price": 644.9,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.35,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4010,
+    "time": "2026-08-24T17:42:56+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40100,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "SPY"
+        },
+        "amount": -100,
+        "cost": 64415,
+        "price": 644.15,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.35,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4011,
+    "time": "2026-08-24T18:00:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40110,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "AAPL"
+        },
+        "amount": 100,
+        "cost": -23100,
+        "price": 231,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.35,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4012,
+    "time": "2026-08-24T18:10:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40120,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "AAPL"
+        },
+        "amount": -250,
+        "cost": 58000,
+        "price": 232,
+        "positionEffect": "AUTOMATIC"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.88,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4013,
+    "time": "2026-08-24T18:25:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40130,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "AAPL"
+        },
+        "amount": 150,
+        "cost": -34710,
+        "price": 231.4,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.52,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4014,
+    "time": "2026-08-24T18:30:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40140,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "QQQ"
+        },
+        "amount": 50,
+        "cost": -25500,
+        "price": 510,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.2,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4015,
+    "time": "2026-08-24T18:45:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40150,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "OPTION",
+          "symbol": "SPY   260904C00645000",
+          "underlyingSymbol": "SPY",
+          "putCall": "CALL",
+          "strikePrice": 645
+        },
+        "amount": 1,
+        "cost": -120,
+        "price": 1.2,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -1.3,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4016,
+    "time": "2026-08-24T18:50:00+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40160,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "FUTURE",
+          "symbol": "/ESU26:XCME"
+        },
+        "amount": 1,
+        "cost": 0,
+        "price": 5100,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -2.25,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4017,
+    "time": "2026-08-24T19:10:12+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40170,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "MSFT"
+        },
+        "amount": 50,
+        "cost": -21000,
+        "price": 420,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.2,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4018,
+    "time": "2026-08-25T13:45:30+0000",
+    "type": "TRADE",
+    "status": "VALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-25T04:00:00+0000",
+    "orderId": 40180,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "MSFT"
+        },
+        "amount": -50,
+        "cost": 21200,
+        "price": 424,
+        "positionEffect": "CLOSING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.2,
+        "feeType": "COMMISSION"
+      }
+    ]
+  },
+  {
+    "activityId": 4020,
+    "time": "2026-08-24T19:00:00+0000",
+    "type": "TRADE",
+    "status": "INVALID",
+    "subAccount": "CASH",
+    "tradeDate": "2026-08-24T04:00:00+0000",
+    "orderId": 40200,
+    "netAmount": 0,
+    "transferItems": [
+      {
+        "instrument": {
+          "assetType": "EQUITY",
+          "symbol": "ZZZ"
+        },
+        "amount": 10,
+        "cost": -100,
+        "price": 10,
+        "positionEffect": "OPENING"
+      },
+      {
+        "instrument": {
+          "assetType": "CURRENCY",
+          "status": "ACTIVE",
+          "symbol": "CURRENCY_USD",
+          "description": "USD currency"
+        },
+        "amount": 0,
+        "cost": -0.1,
+        "feeType": "COMMISSION"
+      }
+    ]
+  }
+]

@@ -44,3 +44,6 @@ same project documents; the parser and the round-trip engine (lib/roundtrips.js)
 
 Alphaline keeps the method (groups of 20 or more trades, worst first, no trade counted twice, a Welch t-test against the
 rest) and changes the measure to R and the groups to those an Alphaline journal can show.
+
+The Schwab trade-history feeder (lib/schwab-trader.js) uses the endpoint names and the transaction layout documented by the open-source
+clients schwab-py (alexgolec, MIT) and Trading-Journal-AI (simonro, MIT). The code is Alphaline's own and is read-only.
