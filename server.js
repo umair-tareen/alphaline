@@ -19,6 +19,7 @@ import { riskToday } from './lib/exposure.js';
 import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
 import { leakFinder } from './lib/leaks.js';
+import { previewImport, commitImport, TIME_ZONES } from './lib/importer.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
 import { PROVIDERS } from './lib/bars.js';
@@ -52,7 +53,7 @@ const onIndicators = () => { clearTimeout(indTimer); indTimer = setTimeout(() =>
 fs.watch(path.dirname(CONFIG_FILE), (_e, name) => { if (name === 'indicators.json') onIndicators(); });
 if (fs.existsSync(CUSTOM_DIR)) fs.watch(CUSTOM_DIR, onIndicators);
 
-const body = req => new Promise((ok, no) => { let s = ''; req.on('data', c => { s += c; if (s.length > 2e5) no(new Error('Too large')); }); req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } }); });
+const body = (req, max = 2e5) => new Promise((ok, no) => { let s = ''; req.on('data', c => { s += c; if (s.length > max) no(new Error('Too large')); }); req.on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { no(e); } }); });
 const SAFE_NAME = /^[a-zA-Z][a-zA-Z0-9_-]{0,40}$/;
 
 const routes = {
@@ -77,6 +78,12 @@ const routes = {
   'GET /api/breadth': async (_q, res) => send(res, 200, await getBreadth({ today: todayET(), weakBelowPct: riskConfig().breadthWeakBelowPct })),
   'GET /api/leaks': (q, res) => send(res, 200, leakFinder({ which: q.get('which') || 'mine' })),
   'GET /api/digest': (q, res) => send(res, 200, weeklyDigest({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
+  'GET /api/import/options': (_q, res) => { const c = riskConfig(); send(res, 200, { timeZones: TIME_ZONES, oneR: Math.round(c.account.size * c.account.riskPct) / 100 }); },
+  'POST /api/journal/import': async (_q, res, req) => {
+    const b = await body(req, 8e6);
+    const args = { text: String(b.text || ''), format: b.format || 'auto', tz: b.tz || 'America/New_York', riskDollars: b.riskDollars === '' || b.riskDollars == null ? undefined : +b.riskDollars, includeUnsure: !!b.includeUnsure, includeOverlaps: !!b.includeOverlaps };
+    send(res, 200, b.commit ? commitImport(args) : previewImport(args));
+  },
   'POST /api/journal': async (_q, res, req) => send(res, 200, { row: addTrade(await body(req)) }),
   'DELETE /api/drawings/mine': (q, res) => send(res, 200, { removed: clearDrawings(q.get('symbol'), 'you') }),
   'POST /api/drawings': async (q, res, req) => send(res, 200, addDrawing(q.get('symbol'), { ...(await body(req)), source: 'you' })),

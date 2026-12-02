@@ -39,5 +39,8 @@ The leak finder (lib/leaks.js) is adapted from backend/leaks.py in "Trading-Jour
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+The thinkorswim statement import (lib/statements.js) follows the layout of the "Cash Balance" section and the local-clock quirk that
+same project documents; the parser and the round-trip engine (lib/roundtrips.js) are Alphaline's own code.
+
 Alphaline keeps the method (groups of 20 or more trades, worst first, no trade counted twice, a Welch t-test against the
 rest) and changes the measure to R and the groups to those an Alphaline journal can show.

@@ -42,3 +42,16 @@ News sources and the calendar are in config.json under `news`. Change or remove 
 
 ## 4. Your data
 Everything lives in `data/`: `bars/` (price cache), `drawings/` (one file per symbol), `briefs/`, `news/`, `secrets/` (Schwab login). Back it up by copying the folder; wipe it by deleting it.
+
+## Import your trades from thinkorswim
+1. In thinkorswim: **Monitor**, then **Account Statement**. Pick the date range, then use the export button at the top right of the statement (the exact label can differ between versions) and save the CSV.
+2. In Alphaline, open **Journal**, then **Import from thinkorswim**, and choose the file. Or put the file in `data/statements` and ask your AI to import it.
+3. Check the preview. Set **1R in dollars** to what you actually risk on a trade: the export has no stop, so every result in R is worked out from this number.
+4. Tick the confirmation and add the trades. Your old journal is copied to `data/journal.backup-...csv` first, and importing the same file again adds nothing.
+
+Things to know:
+- **Share trades only.** Options and futures lines are counted in the preview but not imported yet.
+- **Start before you bought.** The export does not say whether a sale closes shares you already held or opens a short. Trades that open with a sale are held back until you say they really were shorts, so export from before you bought if you can.
+- **Time zone.** thinkorswim stamps fills with your computer's clock. If you are not in New York, pick your zone in the import box so late-day fills land on the right day.
+- **Left blank on purpose:** stop, setup, how you felt and whether you followed your rules. Fill them in the journal if you want them counted. Imported trades are never flagged as mistakes for those blanks.
+- **Other brokers:** any CSV with the columns `date,time,symbol,side,quantity,price` (optional `fees`) works.

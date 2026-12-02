@@ -12,7 +12,7 @@
     "mcp": "node mcp.js",
     "brief": "node brief.js",
     "schwab-login": "node scripts/schwab-login.js",
-    "test": "node scripts/unit.js && node scripts/selftest.js"
+    "test": "node scripts/unit.js && node scripts/import-test.js && node scripts/selftest.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

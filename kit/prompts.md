@@ -15,6 +15,9 @@ Read my rules with rules_get, then run scan_watchlist. Score every symbol agains
 ## Weekly journal review
 Run weekly_digest. Using only those numbers: 1) tell me in plain words where my mistakes were made and what each one cost me in R, with the trades that show it; 2) compare my results when I followed my rules and when I did not (journal_stats); 3) suggest ONE rule or habit change for next week. Don't guess at anything the numbers don't show.
 
+## Import my trades
+I put my thinkorswim statement in data/statements as [file name]. Run journal_import to preview it. Show me the trades, every warning, the time zone it read, and what 1R is set to. Ask me what I risk per trade in dollars and wait for my answer. Only add the trades after I say yes.
+
 ## Find my leaks
 Run leak_finder. Using only those numbers: explain my biggest leaks in plain words, say how sure each one is (ignore any marked "could be noise"), and suggest ONE rule I could add to my-rules.md to stop the worst one. Don't predict anything. No journal yet? Use which "quarter" to practice on a fictional one.
 

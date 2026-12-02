@@ -665,6 +665,49 @@ function leaksHtml(l) {
   return h + '<div class="rowset"><div class="prompt"><span><q>Explain my leaks</q><small>In plain words, with one change to try</small></span>' + copyBtn('Run leak_finder' + (S.jWhich && S.jWhich !== 'mine' ? ' with which ' + S.jWhich : '') + '. Using only those numbers: explain my biggest leaks in plain words, say how sure each one is (ignore any marked could be noise), and suggest ONE rule I could add to my-rules.md to stop it. Do not predict anything.') + '</div></div>';
 }
 
+function importBox() {
+  return '<details id="impBox" style="margin:12px 0"><summary><b>Import from thinkorswim</b></summary>'
+    + '<p class="muted">Export your Account Statement from thinkorswim (Monitor, then Account Statement, pick your dates, then the export button) and choose the file here. Nothing is added until you confirm. Share trades only for now: options and futures are counted but not imported.</p>'
+    + '<form class="form" id="impForm" onsubmit="return false"><label>Statement file<input type="file" id="impFile" accept=".csv,text/csv"></label>'
+    + '<div class="two"><label>Time zone of the fills<select id="impTz"></select></label><label>1R in dollars<input id="impR" inputmode="decimal" placeholder="what you risk per trade"></label></div>'
+    + '<button class="primary" id="impGo" type="button">Preview</button></form><div id="impOut"></div></details>';
+}
+
+async function wireImport() {
+  const box = $('impBox'); if (!box) return;
+  let text = '', opts = { includeUnsure: false, includeOverlaps: false };
+  const o = await api('/api/import/options').catch(() => ({ timeZones: ['America/New_York'], oneR: 100 }));
+  $('impTz').innerHTML = o.timeZones.map(z => '<option' + (z === 'America/New_York' ? ' selected' : '') + '>' + esc(z) + '</option>').join('');
+  $('impR').value = o.oneR;
+  const post = commit => api('/api/journal/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, tz: $('impTz').value, riskDollars: $('impR').value, commit, ...opts }) });
+  const show = (h) => { $('impOut').innerHTML = h; };
+  async function preview() {
+    if (!text) { show('<p class="muted">Choose your statement file first.</p>'); return; }
+    show('<p class="muted">Reading…</p>');
+    let r; try { r = await post(false); } catch (e) { show('<p class="down">' + esc(e.message) + '</p>'); return; }
+    const flagTxt = f => f.map(x => x === 'duplicate' ? 'already imported' : x === 'overlap' ? 'day and symbol already in journal' : 'starts with a sale').join(', ');
+    let h = '<h3>' + r.tradesFound + ' trade' + (r.tradesFound === 1 ? '' : 's') + ' found</h3><p>' + r.fillsRead + ' fills read, net ' + (r.netDollars >= 0 ? '+$' : '-$') + Math.abs(r.netDollars) + '. ' + r.willAdd + ' will be added.</p><p class="muted">' + esc(r.timeZoneNote) + '</p>';
+    if (r.items.length) h += '<div class="scroll"><table class="tbl num"><tr><th>Date</th><th>Trade</th><th>R</th><th></th></tr>' + r.items.map(i => '<tr><td>' + esc(i.row.date.slice(5)) + '</td><td><b>' + esc(i.row.symbol) + '</b> ' + esc(i.row.side) + ' ' + esc(i.row.shares) + '</td><td class="' + (i.row.result_r >= 0 ? 'up' : 'down') + '">' + esc(i.row.result_r) + '</td><td class="muted">' + (i.willAdd ? 'add' : esc(flagTxt(i.flags))) + '</td></tr>').join('') + '</table></div>';
+    h += r.warnings.map(w => '<p class="muted">' + esc(w) + '</p>').join('');
+    if (r.items.some(i => i.flags.includes('check_short'))) h += '<label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impUnsure"' + (opts.includeUnsure ? ' checked' : '') + '><span>The ones that start with a sale really were shorts. Add them.</span></label>';
+    if (r.items.some(i => i.flags.includes('overlap'))) h += '<label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impOver"' + (opts.includeOverlaps ? ' checked' : '') + '><span>Add trades on days and symbols I already logged.</span></label>';
+    h += '<p><b>' + esc(r.oneR.message) + '</b></p><label class="row" style="grid-template-columns:auto 1fr;gap:8px"><input type="checkbox" id="impOk"><span>Yes, 1R is $' + esc(r.oneR.dollars) + ' for me.</span></label>';
+    h += '<button class="primary" id="impAdd" type="button" disabled>Add ' + r.willAdd + ' trade' + (r.willAdd === 1 ? '' : 's') + ' to my journal</button><p class="muted">' + esc(r.note) + ' Your journal is backed up before anything is added.</p>';
+    show(h);
+    $('impOk').onchange = e => { $('impAdd').disabled = !e.target.checked || !r.willAdd; };
+    if ($('impUnsure')) $('impUnsure').onchange = e => { opts.includeUnsure = e.target.checked; preview(); };
+    if ($('impOver')) $('impOver').onchange = e => { opts.includeOverlaps = e.target.checked; preview(); };
+    $('impAdd').onclick = async () => {
+      $('impAdd').disabled = true;
+      try { const c = await post(true); show('<p>' + esc(c.message) + (c.backup ? ' A copy of your old journal was saved first.' : '') + '</p>'); setTimeout(renderJournal, 900); }
+      catch (e) { show('<p class="down">' + esc(e.message) + '</p>'); }
+    };
+  }
+  $('impFile').onchange = async e => { const f = e.target.files[0]; text = f ? await f.text() : ''; opts = { includeUnsure: false, includeOverlaps: false }; };
+  $('impGo').onclick = preview;
+  $('impTz').onchange = () => { if (text) preview(); };
+}
+
 async function renderJournal() {
   const which = S.jWhich || 'mine';
   const r = await api('/api/journal?which=' + which), s = r.stats;
@@ -678,9 +721,11 @@ async function renderJournal() {
     + digestHtml(dg)
     + leaksHtml(lf)
     + (r.rows.length ? '<div class="scroll"><table class="tbl num"><tr><th>Date</th><th>Trade</th><th>R</th><th>Rules</th><th>Felt</th></tr>' + r.rows.slice().reverse().map(x => '<tr><td>' + esc(x.date.slice(5)) + '</td><td><b>' + esc(x.symbol) + '</b> ' + esc(x.side) + '</td><td class="' + (parseFloat(x.result_r) >= 0 ? 'up' : 'down') + '">' + esc(x.result_r) + '</td><td>' + (x.rule_followed === 'no' ? '<span class="down">broke</span>' : esc(x.rule_followed)) + '</td><td>' + esc(x.emotion) + '</td></tr>').join('') + '</table></div>' : '')
+    + (which === 'mine' ? importBox() : '')
     + (which === 'mine' ? '<h3>Log a trade</h3><form class="form" id="jAdd"><div class="two"><label>Date<input name="date" type="date" value="' + etToday() + '"></label><label>Symbol<input name="symbol" value="' + esc(S.symbol) + '"></label></div><div class="two"><label>Side<select name="side"><option>long</option><option>short</option></select></label><label>Result (R)<input name="result_r" inputmode="decimal" placeholder="e.g. 1.5 or -1"></label></div><div class="two"><label>Entry<input name="entry" inputmode="decimal"></label><label>Exit<input name="exit" inputmode="decimal"></label></div><div class="two"><label>Followed my rules?<select name="rule_followed"><option>yes</option><option>no</option></select></label><label>How I felt<input name="emotion" placeholder="calm, rushed…"></label></div><label>Setup and notes<input name="notes"></label><button class="primary">Add to journal</button></form>' : '')
     + '<div class="rowset" style="margin-top:12px"><div class="prompt"><span><q>Review my week</q><small>Top three leaks, with the trades that prove them</small></span>' + copyBtn('Run weekly_digest' + (which === 'sample' ? ' with which sample and asOf 2026-01-09' : '') + '. Using only those numbers: explain in plain words where my mistakes were made and what each cost me in R, point to the trades that prove it, and suggest ONE rule or habit change for next week. Do not guess at anything the numbers do not show.') + '</div></div>'
     + '<p class="muted" style="margin-top:10px">Your journal is data/journal.csv. It opens in Excel or Google Sheets too.</p>');
+  if (which === 'mine') wireImport();
   const f = $('jAdd'); if (f) f.onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); for (const k of ['entry', 'exit', 'result_r']) d[k] = d[k] === '' ? undefined : +d[k]; await api('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); renderJournal(); };
 }
 

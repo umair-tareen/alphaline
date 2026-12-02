@@ -46,6 +46,8 @@ const lk = await J('leak_finder', { which: 'quarter' });
 must(lk.enough && lk.leaks[0]?.id === 'trade_no:4th-6th' && lk.leaks[0].confidence === 'solid', 'leak_finder: the practice quarter shows the 4th-6th trade of the day as a clear leak');
 const lk2 = await J('leak_finder', { which: 'sample' });
 must(lk2.enough === false, 'leak_finder: says it needs more trades when there are only 10');
+const imp = await J('journal_import', { file: '@sample' });
+must(imp.tradesFound === 7 && imp.skipped.options === 1 && imp.skipped.futures === 1 && imp.oneR.dollars > 0, 'journal_import: the bundled statement previews 7 trades, skips 1 options and 1 futures line');
 await call('futures_specs');
 await call('market_breadth');
 await call('risk_today', { which: 'sample', asOf: '2026-01-05' });

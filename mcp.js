@@ -20,6 +20,7 @@ import { sizeFutures, listSpecs, MICRO_NOTE } from './lib/futures.js';
 import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
 import { leakFinder } from './lib/leaks.js';
+import { previewImport, commitImport, readStatementFile, listStatementFiles, TIME_ZONES } from './lib/importer.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
 
@@ -141,6 +142,18 @@ server.tool('futures_size', 'Contracts for a futures trade from the stop, using 
   wrap(({ symbol, entry, stop, account, riskPct }) => { const c = riskConfig(); return sizeFutures({ symbol, entry, stop, account: account ?? c.account.size, riskPct: riskPct ?? c.account.riskPct }); }));
 
 server.tool('futures_specs', 'Futures contracts the sizer knows: dollars per point, tick size, tick value, and the micro for each. ' + MICRO_NOTE, {}, wrap(() => listSpecs()));
+
+server.tool('journal_import', 'Import trades from a broker statement into the journal. Supports a thinkorswim Account Statement CSV (share trades only; options and futures are counted and skipped) or a generic fills CSV (date,time,symbol,side,quantity,price). The trader puts the file in data/statements; pass only its name, or "@sample" for the bundled practice statement; with no file it lists what is there. ALWAYS preview first (commit false) and show the trader: the trades found, the warnings, the time zone read, and what 1R is in dollars. The export has no stop, so every R is an assumption: ASK the trader what they risk per trade in dollars and pass it as riskDollars. Never choose it for them. Only commit after they say yes. Trades that start with a sale are held back as possible sales of old holdings, and trades on a day and symbol already in the journal are held back; add them only if the trader says so. The journal is backed up before any write.',
+  { file: z.string().optional().describe('File name in data/statements, or "@sample"'), format: z.enum(['auto', 'thinkorswim', 'generic']).default('auto'), timezone: z.string().default('America/New_York').describe('Time zone of the fill times in the file, for example America/Chicago. Default New York'),
+    riskDollars: z.number().optional().describe('What 1R is in dollars. The TRADER must give this. Required to commit'), commit: z.boolean().default(false).describe('false = preview only'),
+    includeUnsure: z.boolean().default(false).describe('Add trades that start with a sale (possible old holdings) because the trader said they really were shorts'), includeOverlaps: z.boolean().default(false).describe('Add trades on days and symbols already in the journal because the trader said so') },
+  wrap(({ file, format, timezone, riskDollars, commit, includeUnsure, includeOverlaps }) => {
+    if (!file) return { files: listStatementFiles(), folder: 'data/statements', timeZones: TIME_ZONES, note: 'Put the exported CSV in data/statements, then call again with its name.' };
+    const args = { text: readStatementFile(file), format, tz: timezone, riskDollars, includeUnsure, includeOverlaps };
+    if (commit) return commitImport(args);
+    const p = previewImport(args);
+    return { ...p, items: p.items.map(i => ({ date: i.row.date, symbol: i.row.symbol, side: i.row.side, shares: i.row.shares, entry: i.row.entry, exit: i.row.exit, resultR: i.row.result_r, netDollars: i.netDollars, flags: i.flags, willAdd: i.willAdd })) };
+  }));
 
 server.tool('leak_finder', 'Finds the repeating patterns that cost the trader the most: groups of 20+ trades that share one thing known at entry (trade number of the day, losses just before, how the day stood, size, symbol, setup, how they felt) and lose money against the rest, worst first, no trade counted twice, each with a confidence (clear gap / probably real / could be noise). Also what is working and anything newly losing in the last 30 days. Needs about 40 trades; below that it says so. Calculated by code from the journal. Describe it in plain words; never present a "could be noise" group as a finding, and never predict.',
   { which: Which }, wrap(({ which }) => leakFinder({ which })));
