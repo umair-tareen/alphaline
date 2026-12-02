@@ -24,6 +24,15 @@ DATE,TIME,TYPE,REF #,DESCRIPTION,Misc Fees,Commissions & Fees,AMOUNT,BALANCE
 8/25/26,09:45:30,TRD,="4018",SOLD -50 MSFT @424.00,,-0.20,21200.00,125635.35
 ,,,,,,,,
 
+Futures Statements
+Trade Date,Exec Date,Exec Time,Type,Ref #,Description,Misc Fees,Commissions & Fees,Amount,Balance
+8/25/26,8/24/26,18:05:10,TRD,="5001",BOT +2 /MESU26 @5100.00,,-1.24,0.00,0.00
+8/25/26,8/25/26,09:50:30,TRD,="5002",SOLD -2 /MESU26 @5102.50,,-1.24,0.00,0.00
+8/25/26,8/25/26,10:15:00,TRD,="5003",SOLD -1 /NQU26:XCME @19500.00,,-2.20,0.00,0.00
+8/25/26,8/25/26,10:40:00,TRD,="5004",BOT +1 /NQU26:XCME @19490.25,,-2.20,0.00,0.00
+8/25/26,8/25/26,11:00:00,TRD,="5005",BOT +1 /XYZ9 @100.00,,-1.00,0.00,0.00
+8/25/26,8/25/26,14:00:00,TRD,="5006",BOT +1 /GCZ26 @2400.00,,-2.50,0.00,0.00
+
 Account Order History
 Notes,,Time Placed,Spread,Side,Qty,Pos Effect,Symbol,Exp,Strike,Type,Price,Net Price,Order Type
 ,,8/24/26 09:33:00,STOCK,BUY,+200,TO OPEN,NVDA,,,STOCK,176.40,176.40,LMT

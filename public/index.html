@@ -682,7 +682,7 @@ function leaksHtml(l) {
 
 function importBox() {
   return '<details id="impBox" style="margin:12px 0"><summary><b>Import trades</b> <span class="muted">(thinkorswim file or Schwab)</span></summary>'
-    + '<p class="muted">Export your Account Statement from thinkorswim (Monitor, then Account Statement, pick your dates, then the export button) and choose the file here. Nothing is added until you confirm. Share trades only for now: options and futures are counted but not imported.</p>'
+    + '<p class="muted">Export your Account Statement from thinkorswim (Monitor, then Account Statement, pick your dates, then the export button) and choose the file here. Nothing is added until you confirm. Shares and futures are read. Options are counted but not imported yet.</p>'
     + '<form class="form" id="impForm" onsubmit="return false"><label>Where from<select id="impSrc"><option value="file">A thinkorswim statement file</option><option value="schwab">Schwab account (read-only)</option><option value="sample">Schwab practice account (no login)</option></select></label>'
     + '<div id="impFileRow"><label>Statement file<input type="file" id="impFile" accept=".csv,text/csv"></label></div>'
     + '<div id="impSchRow" style="display:none"><p class="muted">Reads your trades from Schwab. It can never place an order. Needs your Schwab Trader API login (see SETUP.md).</p><div class="two"><label>Account<select id="impAcct"><option value="">Load accounts…</option></select></label><span></span></div><div class="two"><label>From<input id="impFrom" placeholder="2026-08-01"></label><label>To<input id="impTo" placeholder="2026-08-31"></label></div></div>'

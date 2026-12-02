@@ -61,17 +61,36 @@ must(S.pickAccount(accts, '2').label === '…4321' && S.pickAccount(accts, '5678
   const txns = await S.fetchTransactions(secrets, accts[0], '2025-01-01', '2026-08-31');
   const gets = calls.filter(c => c.path.endsWith('/transactions'));
   must(calls.every(c => c.method === 'GET') && gets.length === 2 && gets.every(c => c.q.types === 'TRADE' && c.path.includes('HASHA')), 'only GET requests, asking for trades only, on the chosen account');
-  must(txns.length === 20, 'a transaction that appears in two windows is counted once');
+  must(txns.length === 25, 'a transaction that appears in two windows is counted once');
 }
 
 // ---------- transactions to fills ----------
 const sample = loadSample();
-must(sample.fills.length === 17 && sample.skipped.options === 1 && sample.skipped.futures === 1 && sample.skipped.other === 1 && sample.unreadable.length === 0, 'sample: 17 share fills; options, futures and an INVALID transaction counted, not dropped');
+must(sample.fills.length === 22 && sample.fills.filter(f => f.kind === 'future').length === 5 && sample.skipped.options === 1 && sample.skipped.futures === 1 && sample.skipped.other === 1 && sample.unreadable.length === 0, 'sample: 17 share fills and 5 futures fills; the option, the contract not in the table and an INVALID transaction are counted, not dropped');
 must(sample.fills.find(f => f.ref === '4001').time === '09:33:05' && sample.fills.find(f => f.ref === '4001').date === '2026-08-24', 'UTC times become New York times (13:33:05Z is 09:33:05 ET)');
 must(sample.fills.find(f => f.ref === '4001').fees === 0.7 && sample.fills.find(f => f.ref === '4012').effect === null && sample.fills.find(f => f.ref === '4001').effect === 'OPENING', 'fees come from the currency item; AUTOMATIC means no information');
 {
   const t = S.transactionsToFills([{ activityId: 1, time: 'garbage', type: 'TRADE', status: 'VALID', transferItems: [{ instrument: { assetType: 'EQUITY', symbol: 'A' }, amount: 1, price: 1 }] }, { activityId: 2, time: '2026-08-24T13:33:05+0000', type: 'TRADE', status: 'VALID', transferItems: [] }, { activityId: 3, time: '2026-08-24T13:33:05+0000', type: 'DIVIDEND_OR_INTEREST', transferItems: [] }]);
   must(t.fills.length === 0 && t.unreadable.length === 2, 'unreadable transactions are reported, a non-trade is ignored, nothing is guessed');
+}
+
+
+// ---------- futures from Schwab ----------
+{
+  const fut = sample.fills.filter(f => f.kind === 'future');
+  const by = id => sample.fills.find(f => f.ref === String(id));
+  must(by(5001).symbol === 'MESU26' && by(5001).multiplier === 5 && by(5001).micro && by(5003).symbol === 'NQU26' && by(5003).multiplier === 20, 'the /MESU26:XCME and /NQU26:XCME symbols become MESU26 (x5, micro) and NQU26 (x20)');
+  must(by(5001).date === '2026-08-24' && by(5001).time === '18:05:10' && by(5001).sessionDate === '2026-08-25', 'the Monday evening fill keeps its real clock (18:05:10 on the 24th) and takes the 25th as its session');
+  must(by(5003).sessionDate === '2026-08-25' && by(5006).sessionDate === '2026-08-25', 'tradeDate gives the same session whether Schwab writes midnight in UTC (NQ) or in New York (MES, gold)');
+  must(sample.skipped.examples.some(x => /XYZ9/.test(x)) && !fut.some(f => /XYZ9/.test(f.symbol)), 'a contract not in the table is skipped by name');
+  const far = S.transactionsToFills([{ activityId: 9, time: '2026-08-24T14:00:00+0000', type: 'TRADE', status: 'VALID', tradeDate: '2026-10-30T00:00:00+0000', transferItems: [{ instrument: { assetType: 'FUTURE', symbol: '/ESU26:XCME' }, amount: 1, price: 5000 }] }]);
+  must(far.fills[0].sessionDate === '2026-08-24', 'a tradeDate months away from the fill is ignored and the clock date used');
+  // both routes, same trades
+  const { parseThinkorswim } = await import('../lib/statements.js');
+  const viaFile = previewImport({ parsed: { format: 'thinkorswim', ...parseThinkorswim(fs.readFileSync(path.join(ROOT, 'kit', 'sample-thinkorswim.csv'), 'utf8')) }, riskDollars: 100, includeUnsure: true });
+  const viaSchwab = previewImport({ parsed: sample, riskDollars: 100 });
+  const sig = pv => pv.items.map(i => `${i.row.date} ${i.row.symbol} ${i.row.side} ${i.row.shares} ${i.row.result_r}`).join('|');
+  must(sig(viaFile) === sig(viaSchwab), 'the thinkorswim file and the Schwab history give exactly the same trades, dates and R');
 }
 
 // ---------- engine with open/close flags ----------
@@ -88,13 +107,13 @@ must(sample.fills.find(f => f.ref === '4001').fees === 0.7 && sample.fills.find(
 // ---------- the whole thing, with the same answers as the thinkorswim sample ----------
 {
   const p = previewImport({ parsed: sample, riskDollars: 100 });
-  must(p.source === 'schwab' && p.tradesFound === 7 && p.willAdd === 7 && p.heldBack === 0 && p.netDollars === 1108.6 && p.orphans === 1, 'preview: same 7 trades and net $1,108.60 as the file route, the short is confirmed, 1 orphan reported');
-  must(p.open.length === 1 && p.open[0].symbol === 'QQQ' && p.warnings.some(w => /XOM/.test(w) && /before this period/.test(w)), 'preview: QQQ open, XOM sale explained');
+  must(p.source === 'schwab' && p.tradesFound === 9 && p.willAdd === 9 && p.heldBack === 0 && p.netDollars === 1321.72 && p.orphans === 1, 'preview: the same 9 trades and net $1,321.72 as the file route, both shorts confirmed by the opening flag (nothing held back), 1 orphan reported');
+  must(p.open.map(o => o.symbol).join() === 'QQQ,GCZ26' && p.warnings.some(w => /XOM/.test(w) && /before this period/.test(w)), 'preview: QQQ open, XOM sale explained');
   let err = ''; try { commitImport({ parsed: sample }); } catch (e) { err = e.message; }
   must(/Confirm what 1R is/.test(err), 'commit still needs 1R from the trader');
   const c = commitImport({ parsed: sample, riskDollars: 100 });
   const rows = journalRows('mine');
-  must(c.added === 7 && rows.length === 7 && rows.every(r => /source schwab/.test(r.notes) && /^\[imported:/.test(r.notes)), 'commit adds 7 rows, each marked imported with its source');
+  must(c.added === 9 && rows.length === 9 && rows.every(r => /source schwab/.test(r.notes) && /^\[imported:/.test(r.notes)), 'commit adds 9 rows, each marked imported with its source');
   must(commitImport({ parsed: loadSample(), riskDollars: 100 }).added === 0, 'running the same pull again adds nothing');
 }
 

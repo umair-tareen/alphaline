@@ -54,7 +54,7 @@ Everything lives in `data/`: `bars/` (price cache), `drawings/` (one file per sy
 4. Tick the confirmation and add the trades. Your old journal is copied to `data/journal.backup-...csv` first, and importing the same file again adds nothing.
 
 Things to know:
-- **Share trades only.** Options and futures lines are counted in the preview but not imported yet.
+- **Shares and futures.** Options lines are counted in the preview but not imported yet. Futures are read from the statement's **Futures Statements** section; each contract's dollars per point comes from Alphaline's table (ES $50, MES $5, NQ $20 and so on), and a contract that is not in the table is skipped by name instead of guessed. A futures trade is dated by its exchange session, so an evening fill counts toward the next day, and the journal's shares column holds contracts. The micro-contract figures are unverified: check one trade against your statement.
 - **Start before you bought.** The export does not say whether a sale closes shares you already held or opens a short. Trades that open with a sale are held back until you say they really were shorts, so export from before you bought if you can.
 - **Time zone.** thinkorswim stamps fills with your computer's clock. If you are not in New York, pick your zone in the import box so late-day fills land on the right day.
 - **Left blank on purpose:** stop, setup, how you felt and whether you followed your rules. Fill them in the journal if you want them counted. Imported trades are never flagged as mistakes for those blanks.

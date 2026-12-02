@@ -60,12 +60,12 @@ const F = (date, time, symbol, side, qty, price, fees = 0, ref) => ({ date, time
 
 // ---------- thinkorswim parsing, through the real parser ----------
 const parsed = parseThinkorswim(text);
-must(parsed.fills.length === 16 && parsed.skipped.options === 1 && parsed.skipped.futures === 1 && parsed.skipped.other === 0, 'thinkorswim: 16 share fills read; 1 options and 1 futures line counted, not dropped');
+must(parsed.fills.length === 21 && parsed.fills.filter(f => f.kind === 'future').length === 5 && parsed.skipped.options === 1 && parsed.skipped.futures === 1 && parsed.skipped.other === 0, 'thinkorswim: 16 share fills and 5 futures fills read; the options line and the unknown contract are counted, not dropped; the futures line in Cash Balance is not counted twice');
 must(!parsed.fills.some(f => f.symbol === 'MSFT' && f.price === 12.5), 'thinkorswim: balance and dividend rows are not read as trades');
 {
   const messy = '\uFEFF' + text.replace(/\n/g, '\r\n').replace('-0.70,-35280.00', '(0.70),-35280.00').replace('8/24/26,09:36:41', '08/24/2026,09:36:41');
   const m = parseThinkorswim(messy);
-  must(m.fills.length === 16 && m.fills.find(f => f.ref === '4001').fees === 0.7 && m.fills.find(f => f.ref === '4002').date === '2026-08-24', 'thinkorswim: BOM, CRLF, "(0.70)" fees, 4-digit years and comma-padded blank rows all read');
+  must(m.fills.length === 21 && m.fills.find(f => f.ref === '4001').fees === 0.7 && m.fills.find(f => f.ref === '4002').date === '2026-08-24', 'thinkorswim: BOM, CRLF, "(0.70)" fees, 4-digit years and comma-padded blank rows all read');
 }
 must(money('$1,234.56') === 1234.56 && money('(0.70)') === -0.7 && money('') === 0 && normalizeDate('8/4/26') === '2026-08-04', 'money and date helpers');
 {
@@ -88,8 +88,9 @@ must(money('$1,234.56') === 1234.56 && money('(0.70)') === -0.7 && money('') ===
 // ---------- preview, with 1R confirmed ----------
 resetJournal();
 const pv = previewImport({ text, riskDollars: 100 });
-must(pv.tradesFound === 7 && pv.fillsRead === 16 && pv.willAdd === 6 && pv.heldBack === 1 && pv.netDollars === 1108.6, 'preview: 7 trades, net $1,108.60, 6 will be added, 1 held back');
-must(pv.open.length === 1 && pv.open[0].symbol === 'QQQ' && pv.skipped.options === 1 && pv.skipped.futures === 1, 'preview: QQQ left open; options and futures skipped and counted');
+const byFut = sym => pv.items.find(i => i.row.symbol === sym);
+must(pv.tradesFound === 9 && pv.fillsRead === 21 && pv.willAdd === 7 && pv.heldBack === 2 && pv.netDollars === 1321.72, 'preview: 9 trades, net $1,321.72 (1,108.60 shares + 22.52 MES + 190.60 NQ), 7 will be added, 2 held back (the AMD and NQ shorts)');
+must(pv.open.map(o => o.symbol).join() === 'QQQ,GCZ26' && pv.skipped.options === 1 && pv.skipped.futures === 1, 'preview: QQQ and the gold contract left open; the options line and the unknown contract skipped and counted');
 {
   const byS = Object.fromEntries(pv.items.map(i => [i.row.symbol + '-' + i.row.side, i]));
   must(byS['NVDA-long'].row.result_r === 3.08 && byS['TSLA-long'].row.result_r === 2.31 && byS['AMD-short'].row.result_r === 2.57 && byS['SPY-long'].row.result_r === -0.76 && byS['AAPL-long'].row.result_r === 0.99 && byS['AAPL-short'].row.result_r === 0.89 && byS['MSFT-long'].row.result_r === 2, 'preview: R values at 1R = $100 are 3.08, 2.31, 2.57, -0.76, 0.99, 0.89, 2');
@@ -106,14 +107,14 @@ must(!fs.existsSync(path.join(TMP, 'journal.backup-x')) && journalRows('mine').l
   must(/Confirm what 1R is/.test(err) && journalRows('mine').length === 0, 'commit is refused until the trader gives 1R in dollars');
 }
 const c1 = commitImport({ text, riskDollars: 100 });
-must(c1.added === 6 && journalRows('mine').length === 6, 'commit adds the 6 trades that are not held back');
-must(journalRows('mine').map(r => r.symbol).join() === 'NVDA,TSLA,SPY,AAPL,AAPL,MSFT', 'journal rows are in entry order');
+must(c1.added === 7 && journalRows('mine').length === 7, 'commit adds the 7 trades that are not held back');
+must(journalRows('mine').map(r => r.symbol).join() === 'NVDA,TSLA,SPY,AAPL,AAPL,MSFT,MESU26', 'journal rows are in entry order');
 {
   const r = journalRows('mine')[0];
   must(r.stop === '' && r.setup === '' && r.rule_followed === '' && r.emotion === '' && /^\[imported:NVDA:/.test(r.notes), 'unknown fields stay blank; the row carries its import marker');
 }
 const c2 = commitImport({ text, riskDollars: 100 });
-must(c2.added === 0 && journalRows('mine').length === 6, 're-importing the same statement adds zero rows');
+must(c2.added === 0 && journalRows('mine').length === 7, 're-importing the same statement adds zero rows');
 {
   // The trader edits a row's notes, deleting the marker. The day-and-symbol check still stops a second copy.
   const lines = fs.readFileSync(JOURNAL, 'utf8').split('\n').map(l => l.replace(/\[imported:NVDA[^\]]*\]\. ?/, 'my own note. '));
@@ -141,7 +142,7 @@ fs.writeFileSync(JOURNAL, 'date,symbol,side,entry,exit,shares,stop,result_r,setu
   const spy = p.items.find(i => i.row.symbol === 'SPY');
   must(spy.flags.includes('overlap') && !spy.willAdd && p.warnings.some(w => /already have in your journal/.test(w)), 'a trade on a day and symbol already logged by hand is held back with a warning');
   const c = commitImport({ text, riskDollars: 100, includeOverlaps: true, includeUnsure: true });
-  must(c.added === 7 && journalRows('mine').length === 8, 'with both boxes ticked the held-back trades are added (7 new rows plus the hand-logged one)');
+  must(c.added === 9 && journalRows('mine').length === 10, 'with both boxes ticked the held-back trades are added (all 9 trades, including the SPY you also logged by hand, plus your own row)');
 }
 {
   const startsMid = 'date,time,symbol,side,quantity,price,fees\n2026-08-24,09:40:00,ABC,sell,100,50,0\n2026-08-24,10:10:00,ABC,buy,100,49,0\n';
@@ -158,7 +159,38 @@ commitImport({ text, riskDollars: 100, includeUnsure: true });
   must(!ids.includes('no_stop') && !ids.includes('no_setup') && !ids.includes('oversize') && !ids.includes('rule_break'), 'digest: imported trades are never tagged no stop, no setup, oversize or rule break');
   must(!d.bySetup.some(g => g.name === '(blank)') && !d.byEmotion.some(g => g.name === '(blank)') && d.notes.some(n => /Imported trades have no stop/.test(n)), 'digest: no "(blank)" groups, and a note explains the gap');
   const rows = derive(tradeRows('mine').trades);
-  must(rows.length === 7 && rows.every(r => r.imported), 'the journal reads back all 7 trades as imported');
+  must(rows.length === 9 && rows.every(r => r.imported), 'the journal reads back all 9 trades (shares and futures) as imported');
+}
+
+
+// ---------- futures ----------
+{
+  const { futuresContract } = await import('../lib/futures.js');
+  const { sessionOr } = await import('../lib/statements.js');
+  const nq = futuresContract('/NQU26:XCME'), mes = futuresContract('MESU26'), es = futuresContract('/ES');
+  must(nq.contract === 'NQU26' && nq.multiplier === 20 && !nq.micro && mes.multiplier === 5 && mes.micro && es.contract === 'ES' && es.multiplier === 50, 'futures contracts: the exchange suffix is stripped, the full contract is kept, the multiplier comes from the table');
+  let m = ''; try { futuresContract('/XYZ9'); } catch (e) { m = e.message; }
+  must(/Unknown futures symbol/.test(m), 'an unknown contract is an error, never a guessed multiplier');
+  must(sessionOr('2026-08-25', '2026-08-24') === '2026-08-25' && sessionOr('2026-09-25', '2026-08-24') === '2026-08-24' && sessionOr(null, '2026-08-24') === '2026-08-24', 'a session date a day away is used; one a month away is ignored as a misread');
+
+  const F2 = (date, time, side, qty, price, extra = {}) => ({ date, time, symbol: 'MESU26', side, qty, price, fees: 0, multiplier: 5, kind: 'future', ...extra });
+  // Monday evening fill belongs to Tuesday's session. Ordering uses the real clock, so Tuesday 09:50 still comes AFTER Monday 18:05.
+  const e = buildRoundTrips([F2('2026-08-25', '09:50:30', 'sell', 2, 5102.5, { sessionDate: '2026-08-25' }), F2('2026-08-24', '18:05:10', 'buy', 2, 5100, { sessionDate: '2026-08-25' })]);
+  must(e.trips.length === 1 && e.trips[0].side === 'long' && e.trips[0].gross === 25 && e.trips[0].openedAt === '2026-08-24T18:05:10' && e.trips[0].closedSession === '2026-08-25' && e.trips[0].openedSession === '2026-08-25', 'engine: 2 MES from 5100.00 to 5102.50 is 2 x 2.5 x $5 = $25.00, ordered by the real clock, dated by the session');
+
+  must(byFut('MESU26').row.date === '2026-08-25' && byFut('MESU26').row.shares === '2' && byFut('MESU26').row.result_r === 0.23 && byFut('MESU26').netDollars === 22.52 && !/held from/.test(byFut('MESU26').row.notes) && /futures, 2 contracts, \$5 per point/.test(byFut('MESU26').row.notes), 'MES: journal date is the session (8/25) though it was bought the evening before; net 25.00 - 2.48 fees = 22.52, R 0.23; not shown as an overnight hold');
+  must(byFut('NQU26').row.side === 'short' && byFut('NQU26').netDollars === 190.6 && byFut('NQU26').row.result_r === 1.91 && byFut('NQU26').flags.includes('check_short') && !byFut('NQU26').willAdd, 'NQ: (19500.00 - 19490.25) x $20 = 195.00 - 4.40 fees = 190.60; the :XCME suffix is gone; a short that opens the file is held back like any other');
+  must(pv.skipped.examples.some(x => /XYZ9/.test(x) && /not in the table/.test(x)) && pv.warnings.some(w => /futures line/.test(w) && /XYZ9/.test(w)), 'the unknown contract is named in the preview, not just counted');
+  must(pv.warnings.some(w => /Micro contract specs/.test(w)) && pv.warnings.some(w => /dollars-per-point/.test(w)), 'a micro in the batch brings the unverified-specs warning; any futures trade brings the "check one against your statement" warning');
+  must(!previewImport({ text: text.replace(/\/MESU26/g, '/NQU26').replace('NQU26 @5100.00', 'NQU26 @5100.00'), riskDollars: 100 }).warnings.some(w => /Micro contract specs/.test(w)), 'no micro in the batch, no micro warning');
+
+  // futures lines in Cash Balance with no Futures Statements section are counted and skipped, not guessed at
+  const cashOnly = 'Cash Balance\nDATE,TIME,TYPE,REF #,DESCRIPTION,Misc Fees,Commissions & Fees,AMOUNT,BALANCE\n8/24/26,14:50:00,TRD,="4016",BOT +1 /ESU26 @5100.00,,-2.25,0.00,0\n';
+  must(parseThinkorswim(cashOnly).skipped.futures === 1 && parseThinkorswim(cashOnly).fills.length === 0, 'a futures line in Cash Balance with no Futures Statements section is counted and skipped');
+
+  // the generic CSV's multiplier column gives the same money without the thinkorswim layout
+  const g = previewImport({ text: 'date,time,symbol,side,quantity,price,fees,multiplier\n2026-08-24,10:00:00,MESU26,buy,2,5100,0,5\n2026-08-24,10:30:00,MESU26,sell,2,5102.5,0,5\n', riskDollars: 100 });
+  must(g.tradesFound === 1 && g.netDollars === 25 && g.items[0].row.result_r === 0.25, 'generic CSV with a multiplier column: 2 x 2.5 x 5 = $25.00, R 0.25');
 }
 
 // ---------- the AI can only name a plain file ----------
