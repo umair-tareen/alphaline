@@ -51,3 +51,5 @@ clients schwab-py (alexgolec, MIT) and Trading-Journal-AI (simonro, MIT). The co
 The futures part of the import (the Futures Statements columns and the exchange trade date for futures) follows how the same two projects, simonro/Trading-Journal-AI and schwab-py (MIT), document it; the multipliers come from the table in lib/futures.js. The code is Alphaline's own.
 
 The options part of the import (the single-leg description layout for thinkorswim, and Schwab OCC symbols) follows how the same two projects, simonro/Trading-Journal-AI and schwab-py (MIT), document it. The code, the contract label and the expiry rule are Alphaline's own.
+
+The timing group in the leak finder takes the idea of a short window after a losing exit from the revenge-trade detector in GeneBO98/tradetally (https://github.com/GeneBO98/tradetally, Apache-2.0). Ideas only: no code was copied.

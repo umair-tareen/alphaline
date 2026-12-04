@@ -1,5 +1,5 @@
 // Known-answer checks for the risk tools (journal stats, breaker, gate, futures, digest, leaks). No network, no MCP, no data files of yours (practice journals only).
-import { welchT, derive, findLeaks, leakFinder } from '../lib/leaks.js';
+import { welchT, derive, findLeaks, leakFinder, holdingTimes } from '../lib/leaks.js';
 import { tradeRows } from '../lib/journal.js';
 import { readBreadth } from '../lib/breadth.js';
 import { sizeFutures, resolveSymbol } from '../lib/futures.js';
@@ -12,6 +12,22 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 must(near(welchT([1, 2, 3], [4, 5, 6]), -4.5), 'welchT([1,2,3],[4,5,6]) = -4.5');
 must(welchT([1], [2, 3]) === 0, 'welchT with a sample of one is 0');
 must(welchT([-1, -1], [1, 1]) === -99, 'welchT with two constant samples that differ is -99, not Infinity');
+
+// timing from the import marker (imported trades only)
+{
+  const T = (n, open, close, r, extra = '') => ({ n, day: 20689, symbol: 'X' + n, r, shares: 1, entry: 1, stop: null, setup: '', followed: '', emotion: '', imported: true,
+    notes: `[imported:X${n}:20260824T${open}>20260824T${close}]. 1R = $100.${extra}` });
+  const d = derive([T(0, '093000', '094000', -1), T(1, '095000', '100000', 1), T(2, '101600', '104600', -0.5), T(3, '105000', '105500', 0.5), { ...T(4, '110000', '110500', 1), notes: 'typed by hand', imported: false }]);
+  must(d[0].minsSinceLoss === null && d[1].minsSinceLoss === 10 && d[2].minsSinceLoss === 36 && d[3].minsSinceLoss === 4 && d[4].minsSinceLoss === null, 'timing: minutes since the latest losing exit that day (none before the first; 10, 36 and 4 minutes after; none for a typed trade)');
+  must(d[0].holdMinutes === 10 && d[2].holdMinutes === 30 && d[4].holdMinutes === null, 'timing: holding time comes from the marker; a typed trade has none');
+  const open = derive([T(0, '093000', '120000', -1), T(1, '100000', '101000', 1)]);
+  must(open[1].minsSinceLoss === null, 'timing: a loss that had not closed yet when the trade was opened does not count');
+  const exp = derive([T(0, '093000', '160000', -1, ' no closing trade in the statement: expiry on 2026-08-24 assumed, exit $0'), T(1, '170000', '171000', 1)]);
+  must(exp[0].holdMinutes === null && exp[1].minsSinceLoss === null, 'timing: an assumed expiry close is not a real exit time, so it gives neither a holding time nor a loss moment');
+  const rows = [...Array(10)].flatMap(() => [{ r: 1, holdMinutes: 5 }, { r: -1, holdMinutes: 20 }]);
+  const h = holdingTimes(rows);
+  must(h.winners.medianMinutes === 5 && h.losers.medianMinutes === 20 && holdingTimes(rows.slice(2)) === null, 'holding times: medians for winners and losers, and nothing is said with fewer than 10 of each');
+}
 
 // derive(): the practice week has QQQ lose twice on Jan 5, so the 3rd trade that day follows a loss on the same symbol.
 const week = derive(tradeRows('sample').trades);
