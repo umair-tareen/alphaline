@@ -266,6 +266,32 @@ resetJournal();
   must(optHist.tradesFound === 1 && optHist.items[0].row.side === 'short' && optHist.items[0].willAdd && optHist.items[0].netDollars === 297.4, 'a sold single option marked TO OPEN is added: (2.50 - 1.00) x 2 x 100 = $300 less $2.60 fees');
 }
 
+// ---------- cash cross-check, fee signs, reversals across two files ----------
+resetJournal();
+{
+  const base = 'Account Statement for T (Cash) since 8/24/26 through 8/25/26\n\nCash Balance\nDATE,TIME,TYPE,REF #,DESCRIPTION,Misc Fees,Commissions & Fees,AMOUNT,BALANCE\n';
+  const L = (t, ref, desc, fee, amt) => `8/24/26,${t},TRD,="${ref}",${desc},,${fee},${amt},0\n`;
+  const full = previewImport({ text, riskDollars: 100 });
+  must(full.cashCheck.checked === 19 && full.cashCheck.mismatched === 0, 'cash check: all 19 share and option lines of the sample agree with quantity x price x multiplier');
+  const opt = (amt) => previewImport({ text: base + L('10:00:00', 1, 'BOT +2 IWM 100 (Weeklys) 28 AUG 26 220 CALL @.50 CBOE', '-1.30', amt), riskDollars: 100 });
+  must(opt('-100.00').cashCheck.mismatched === 0 && opt('-101.30').cashCheck.mismatched === 0, 'cash check: accepted whether AMOUNT excludes or includes the fees');
+  const bad = opt('-10.00');
+  must(bad.cashCheck.mismatched === 1 && bad.warnings.some(w => /does not match quantity x price/.test(w) && /x 100 is -100.00/.test(w)), 'cash check: a wrong multiplier shows up as a warning with both figures');
+  const rt = previewImport({ text: base + L('10:00:00', 1, 'BOT +100 TSLA @300.00', '-1.00', '-30000.00') + L('11:00:00', 2, 'SOLD -100 TSLA @301.00', '-1.00', '30100.00'), riskDollars: 100 });
+  must(rt.items[0].netDollars === 98, 'fee signs: thinkorswim writes fees as negatives; they are subtracted (100 - 2 = 98), never added');
+
+  const a = L('09:40:00', 11, 'BOT +100 AMD @10.00', '', '-1000.00') + L('10:00:00', 12, 'SOLD -200 AMD @11.00', '', '2200.00');
+  const b = a + L('11:00:00', 13, 'BOT +100 AMD @10.50', '', '-1050.00');
+  const c1 = commitImport({ text: base + a, riskDollars: 100 });
+  const c2 = commitImport({ text: base + b, riskDollars: 100 });
+  const held = previewImport({ text: base + b, riskDollars: 100 });
+  must(c1.added === 1 && c2.added === 0 && held.items.map(i => i.flags.join()).join('|') === 'duplicate|overlap', 'reversal across two overlapping files: the long is a duplicate; the short it flipped into is held back because AMD is already in the journal that day');
+  const c3 = commitImport({ text: base + b, riskDollars: 100, includeOverlaps: true });
+  const c4 = commitImport({ text: base + b, riskDollars: 100, includeOverlaps: true });
+  const rows = journalRows('mine');
+  must(c3.added === 1 && c4.added === 0 && rows.length === 2 && rows.map(r => r.side).join() === 'long,short', 'after confirming, the short is added once; the long is never doubled and another import adds nothing');
+}
+
 // ---------- the AI can only name a plain file ----------
 for (const bad_ of ['../config.local.json', 'a/b.csv', '..', 'C:\\Users\\x.csv', '.hidden', 'x\\..\\y.csv']) {
   let msg = ''; try { readStatementFile(bad_); } catch (e) { msg = e.message; }

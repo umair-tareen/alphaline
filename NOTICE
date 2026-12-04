@@ -53,3 +53,5 @@ The futures part of the import (the Futures Statements columns and the exchange 
 The options part of the import (the single-leg description layout for thinkorswim, and Schwab OCC symbols) follows how the same two projects, simonro/Trading-Journal-AI and schwab-py (MIT), document it. The code, the contract label and the expiry rule are Alphaline's own.
 
 The timing group in the leak finder takes the idea of a short window after a losing exit from the revenge-trade detector in GeneBO98/tradetally (https://github.com/GeneBO98/tradetally, Apache-2.0). Ideas only: no code was copied.
+
+The idea of reconciling a preview before saving comes from LuxAlgo/trade-journal (https://github.com/LuxAlgo/trade-journal, MIT). The cash cross-check is Alphaline's own; no code was copied.
