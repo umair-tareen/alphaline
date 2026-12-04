@@ -24,6 +24,7 @@ import { previewImport, commitImport, readStatementFile, listStatementFiles, TIM
 import { schwabParsed, schwabAccounts } from './lib/schwab-import.js';
 import { riskConfig } from './lib/risk.js';
 import { todayET } from './lib/time.js';
+import { optionGreeks } from './lib/greeks.js';
 
 ensureDirs();
 const server = new McpServer({ name: 'alphaline', version: '0.1.0' });
@@ -125,6 +126,10 @@ server.tool('risk_size', 'Position size from the risk rule, calculated by code. 
 
 const Which = z.enum(['mine', 'sample', 'quarter']).default('mine').describe('"mine" = the trader\'s journal, "sample" = the fictional practice week, "quarter" = a fictional 197-trade practice quarter');
 const AsOf = z.string().optional().describe('A New York date like 2026-01-05. Default: today');
+
+server.tool('option_greeks', 'Greeks and implied volatility for ONE bought or sold call or put, calculated by code (Black-Scholes) from numbers you give: spot, strike, days to expiry (or expiry and asOf), and the option price or a volatility. Also gives the break-even at expiry and, for a bought option, how many contracts fit the trader risk budget if the whole premium were lost. Get the spot and price from the trader or a real data source: demo or delayed prices give wrong answers. It describes the option; it is not a recommendation.',
+  { type: z.enum(['call', 'put']), spot: z.number().positive(), strike: z.number().positive(), days: z.number().positive().optional().describe('Calendar days to expiry'), expiry: z.string().optional().describe('Expiry date like 2026-08-28'), price: z.number().positive().optional().describe('The option price per share, as quoted'), vol: z.number().positive().max(5).optional().describe('Volatility as a decimal, 0.30 for 30 percent'), rate: z.number().min(0).max(0.25).default(0.04), divYield: z.number().min(0).max(0.25).default(0) },
+  wrap(a => optionGreeks({ ...a, asOf: todayET() })));
 
 server.tool('journal_stats', 'Journal numbers calculated by code: trades, total R, win rate, average win and loss, expectancy (average R per trade), profit factor, rule breaks and the R lost on them, and how many rows could not be read.',
   { which: Which }, wrap(({ which }) => journalStats(journalRows(which), which)));

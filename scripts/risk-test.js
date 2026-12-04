@@ -13,6 +13,32 @@ must(near(welchT([1, 2, 3], [4, 5, 6]), -4.5), 'welchT([1,2,3],[4,5,6]) = -4.5')
 must(welchT([1], [2, 3]) === 0, 'welchT with a sample of one is 0');
 must(welchT([-1, -1], [1, 1]) === -99, 'welchT with two constant samples that differ is -99, not Infinity');
 
+// option greeks against textbook values (S=100, K=100, 1 year, rate 5%, volatility 20%)
+{
+  const { optionGreeks, blackScholes } = await import('../lib/greeks.js');
+  const near = (a, b, e = 0.0005) => Math.abs(a - b) <= e;
+  const o = { spot: 100, strike: 100, days: 365, rate: 0.05, vol: 0.2, cfg: { account: { size: 50000, riskPct: 1 } } };
+  const c = optionGreeks({ ...o, type: 'call' }), p = optionGreeks({ ...o, type: 'put' });
+  must(near(c.modelPrice, 10.4506) && near(p.modelPrice, 5.5735) && near(c.delta, 0.6368) && near(p.delta, -0.3632) && near(c.gamma, 0.01876, 0.00001) && near(c.vegaPerPoint, 0.3752) && near(c.thetaPerDay, -6.414 / 365) && near(p.thetaPerDay, -1.658 / 365), 'greeks: call and put price, delta, gamma, vega per point and theta per day match the textbook values');
+  must(near(c.modelPrice - p.modelPrice, 100 - 100 * Math.exp(-0.05), 0.001), 'greeks: put-call parity holds');
+  const iv = optionGreeks({ type: 'call', spot: 100, strike: 100, days: 365, rate: 0.05, price: 10.4506, cfg: o.cfg });
+  must(near(iv.impliedVol, 0.2, 0.0001) && iv.breakevenAtExpiry === 110.4506 && iv.ifBought.premiumPerContract === 1045.06 && iv.ifBought.contractsWithinBudget === 0, 'greeks: implied volatility recovers 20% from the price; break-even is strike plus premium; one $1,045 contract does not fit a $500 risk budget');
+  const cheap = optionGreeks({ type: 'put', spot: 100, strike: 95, expiry: '2026-09-18', asOf: '2026-08-19', price: 1.2, cfg: o.cfg });
+  must(cheap.daysToExpiry === 30 && cheap.ifBought.contractsWithinBudget === 4 && cheap.breakevenAtExpiry === 93.8, 'greeks: days come from the two dates; 4 contracts of a 1.20 put fit $500; put break-even is strike minus premium');
+  const bad = f => { try { f(); return false; } catch { return true; } };
+  must(bad(() => optionGreeks({ ...o, type: 'call', days: 0 })) && bad(() => optionGreeks({ type: 'call', spot: 120, strike: 100, days: 30, price: 1, cfg: o.cfg })) && bad(() => optionGreeks({ type: 'call', spot: 100, strike: 100, days: 30, cfg: o.cfg })), 'greeks: expiry day, a price below exercise value, and a missing price and volatility are errors, never made-up numbers');
+}
+// P&L calendar
+{
+  const { pnlCalendar } = await import('../lib/calendar.js');
+  const cal = pnlCalendar({ which: 'quarter' }), all = tradeRows('quarter').trades;
+  const sum = cal.months.reduce((a, m) => a + pnlCalendar({ which: 'quarter', month: m }).trades, 0);
+  const d0 = cal.days[0], same = all.filter(t => t.date === d0.date);
+  must(cal.month === cal.months.at(-1) && sum === all.length && d0.trades === same.length && Math.abs(d0.r - same.reduce((a, t) => a + t.r, 0)) < 0.006 && cal.greenDays + cal.redDays <= cal.days.length, 'calendar: opens on the latest month, every trade lands in exactly one month, and a day total is the sum of its trades');
+  let err = ''; try { pnlCalendar({ month: '2026-13' }); } catch (e) { err = e.message; }
+  must(/month must look like/.test(err) && pnlCalendar({ which: 'quarter', month: '2001-01' }).days.length === 0, 'calendar: a malformed month is refused; an empty month is just empty');
+}
+
 // timing from the import marker (imported trades only)
 {
   const T = (n, open, close, r, extra = '') => ({ n, day: 20689, symbol: 'X' + n, r, shares: 1, entry: 1, stop: null, setup: '', followed: '', emotion: '', imported: true,

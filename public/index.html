@@ -736,16 +736,36 @@ async function wireImport() {
   $('impTz').onchange = () => { if (text && src() === 'file') preview(); };
 }
 
+// Results by day, in R. Colour shows green or red days; the number is the day total.
+function calendarHtml(c) {
+  if (!c || !c.month) return '';
+  const [y, m] = c.month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const by = Object.fromEntries(c.days.map(d => [+d.date.slice(8, 10), d])), i = c.months.indexOf(c.month);
+  const name = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => '<span class="muted" style="text-align:center">' + d + '</span>').join('') + '<span></span>'.repeat(first);
+  for (let n = 1; n <= len; n++) {
+    const d = by[n];
+    cells += '<span title="' + (d ? d.trades + ' trade' + (d.trades === 1 ? '' : 's') : 'no trades') + '" style="min-height:34px;padding:2px 3px;border-radius:5px;border:1px solid rgba(128,128,128,.25)">'
+      + '<small class="muted">' + n + '</small>' + (d ? '<br><small class="num ' + (d.r > 0 ? 'up' : d.r < 0 ? 'down' : '') + '"><b>' + (d.r > 0 ? '+' : '') + d.r + '</b></small>' : '') + '</span>';
+  }
+  const nav = (j, label) => '<button type="button" class="seg" data-jm="' + (c.months[j] || '') + '"' + (c.months[j] ? '' : ' disabled') + '>' + label + '</button>';
+  return '<h3>Your days, in R</h3><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' + nav(i - 1, '&lsaquo;') + '<b>' + esc(name) + '</b>' + nav(i + 1, '&rsaquo;') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;font-size:12px">' + cells + '</div>'
+    + '<p class="muted">' + (c.totalR > 0 ? '+' : '') + c.totalR + 'R this month. ' + c.greenDays + ' green day' + (c.greenDays === 1 ? '' : 's') + ', ' + c.redDays + ' red.</p>';
+}
+
 async function renderJournal() {
   const which = S.jWhich || 'mine';
   const r = await api('/api/journal?which=' + which), s = r.stats;
   const lf = await api('/api/leaks?which=' + which).catch(() => null);
+  const cal = await api('/api/calendar?which=' + which + (S.jMonth ? '&month=' + S.jMonth : '')).catch(() => null);
   const dg = await api('/api/digest?which=' + which + (which === 'sample' ? '&asOf=2026-01-09' : which === 'quarter' ? '&asOf=2025-12-26' : '')).catch(() => null);
   P('<div class="seg" style="display:flex;margin-bottom:12px"><button type="button" style="flex:1" data-jw="mine" aria-pressed="' + (which === 'mine') + '">My trades</button><button type="button" style="flex:1" data-jw="sample" aria-pressed="' + (which === 'sample') + '">Practice week</button><button type="button" style="flex:1" data-jw="quarter" aria-pressed="' + (which === 'quarter') + '">Practice quarter</button></div>'
     + (which !== 'mine' ? '<p class="muted">Fictional trades with mistakes planted in them. Ask your AI to find them.</p>' : '')
     + '<div class="stats"><div class="stat"><b class="num">' + s.trades + '</b><span>Trades</span></div><div class="stat"><b class="num">' + (s.totalR >= 0 ? '+' : '') + s.totalR + 'R</b><span>Total result</span></div><div class="stat"><b class="num">' + (s.winRate == null ? '–' : s.winRate + '%') + '</b><span>Winners</span></div><div class="stat"><b class="num">' + s.ruleBreaks + '</b><span>Rule breaks (' + s.rLostOnBreaks + 'R)</span></div></div>'
     + '<div class="stats"><div class="stat"><b class="num">' + (s.expectancyR == null ? '–' : (s.expectancyR >= 0 ? '+' : '') + s.expectancyR + 'R') + '</b><span>Average per trade</span></div><div class="stat"><b class="num">' + (s.profitFactor == null ? '–' : s.profitFactor) + '</b><span>Profit factor</span></div><div class="stat"><b class="num">' + (s.avgWinR == null ? '–' : '+' + s.avgWinR + 'R') + '</b><span>Average win</span></div><div class="stat"><b class="num">' + (s.avgLossR == null ? '–' : s.avgLossR + 'R') + '</b><span>Average loss</span></div></div>'
     + (s.rowsSkipped ? '<p class="muted">' + s.rowsSkipped + ' journal row' + (s.rowsSkipped === 1 ? '' : 's') + ' could not be read, so the numbers leave them out.</p>' : '')
+    + calendarHtml(cal)
     + digestHtml(dg)
     + leaksHtml(lf)
     + (r.rows.length ? '<div class="scroll"><table class="tbl num"><tr><th>Date</th><th>Trade</th><th>R</th><th>Rules</th><th>Felt</th></tr>' + r.rows.slice().reverse().map(x => '<tr><td>' + esc(x.date.slice(5)) + '</td><td><b>' + esc(x.symbol) + '</b> ' + esc(x.side) + '</td><td class="' + (parseFloat(x.result_r) >= 0 ? 'up' : 'down') + '">' + esc(x.result_r) + '</td><td>' + (x.rule_followed === 'no' ? '<span class="down">broke</span>' : esc(x.rule_followed)) + '</td><td>' + esc(x.emotion) + '</td></tr>').join('') + '</table></div>' : '')
@@ -754,6 +774,7 @@ async function renderJournal() {
     + '<div class="rowset" style="margin-top:12px"><div class="prompt"><span><q>Review my week</q><small>Top three leaks, with the trades that prove them</small></span>' + copyBtn('Run weekly_digest' + (which === 'sample' ? ' with which sample and asOf 2026-01-09' : '') + '. Using only those numbers: explain in plain words where my mistakes were made and what each cost me in R, point to the trades that prove it, and suggest ONE rule or habit change for next week. Do not guess at anything the numbers do not show.') + '</div></div>'
     + '<p class="muted" style="margin-top:10px">Your journal is data/journal.csv. It opens in Excel or Google Sheets too.</p>');
   if (which === 'mine') wireImport();
+  document.querySelectorAll('[data-jm]').forEach(b => { b.onclick = () => { S.jMonth = b.dataset.jm; renderJournal(); }; });
   const f = $('jAdd'); if (f) f.onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); for (const k of ['entry', 'exit', 'result_r']) d[k] = d[k] === '' ? undefined : +d[k]; await api('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); renderJournal(); };
 }
 
@@ -809,7 +830,7 @@ $('panel').addEventListener('click', async e => {
   const t = e.target.closest('[data-open],[data-unwatch],[data-unalert],[data-jw],[data-edit],[data-copytext],[data-copy],[data-keep],[data-del]') || e.target;
   if (t.dataset.unwatch) { e.stopPropagation(); S.watch = (S.watch || []).filter(s => s !== t.dataset.unwatch); store.set('watch', S.watch); return renderWatch(); }
   if (t.dataset.unalert) { await api('/api/alerts?id=' + t.dataset.unalert, { method: 'DELETE' }); return renderAlerts(); }
-  if (t.dataset.jw) { S.jWhich = t.dataset.jw; return renderJournal(); }
+  if (t.dataset.jw) { S.jMonth = null; S.jWhich = t.dataset.jw; return renderJournal(); }
   if (t.dataset.edit) return renderCode(t.dataset.edit);
   if (t.dataset.copytext != null) { try { await navigator.clipboard.writeText(t.dataset.copytext); t.textContent = 'Copied'; } catch { t.textContent = 'Select and copy'; } setTimeout(() => (t.textContent = 'Copy'), 1500); return; }
   if (t.dataset.open) return open(t.dataset.open);

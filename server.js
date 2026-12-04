@@ -18,6 +18,7 @@ import { riskToday } from './lib/exposure.js';
 import { getBreadth } from './lib/breadth.js';
 import { weeklyDigest } from './lib/digest.js';
 import { leakFinder } from './lib/leaks.js';
+import { pnlCalendar } from './lib/calendar.js';
 import { previewImport, commitImport, TIME_ZONES } from './lib/importer.js';
 import { schwabParsed, schwabAccounts } from './lib/schwab-import.js';
 import { riskConfig } from './lib/risk.js';
@@ -87,6 +88,7 @@ const routes = {
   'GET /api/risk': async (q, res) => send(res, 200, await riskToday({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'GET /api/breaker': (q, res) => send(res, 200, circuitBreaker({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'GET /api/breadth': async (_q, res) => send(res, 200, await getBreadth({ today: todayET(), weakBelowPct: riskConfig().breadthWeakBelowPct })),
+  'GET /api/calendar': (q, res) => send(res, 200, pnlCalendar({ which: q.get('which') || 'mine', month: q.get('month') || undefined })),
   'GET /api/leaks': (q, res) => send(res, 200, leakFinder({ which: q.get('which') || 'mine' })),
   'GET /api/digest': (q, res) => send(res, 200, weeklyDigest({ which: q.get('which') || 'mine', asOf: q.get('asOf') || todayET() })),
   'GET /api/import/options': (_q, res) => { const c = riskConfig(); send(res, 200, { timeZones: TIME_ZONES, oneR: Math.round(c.account.size * c.account.riskPct) / 100 }); },

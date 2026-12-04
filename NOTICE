@@ -55,3 +55,5 @@ The options part of the import (the single-leg description layout for thinkorswi
 The timing group in the leak finder takes the idea of a short window after a losing exit from the revenge-trade detector in GeneBO98/tradetally (https://github.com/GeneBO98/tradetally, Apache-2.0). Ideas only: no code was copied.
 
 The idea of reconciling a preview before saving comes from LuxAlgo/trade-journal (https://github.com/LuxAlgo/trade-journal, MIT). The cash cross-check is Alphaline's own; no code was copied.
+
+The P&L calendar view follows an idea from LuxAlgo/trade-journal (MIT), and the option greeks helper an idea from staskh/trading_skills (https://github.com/staskh/trading_skills, MIT). Both are Alphaline's own code.

@@ -157,7 +157,7 @@ assert.ok(atr(tr) > 5 && atr(tr) < 6, 'Wilder ATR lags a jump in range (plain 14
   const leftOut = ['chart_remove_drawing', 'chart_clear', 'indicator_set', 'indicator_remove', 'indicator_write', 'journal_get', 'journal_add',
     'risk_size', 'alert_set', 'alert_list', 'alert_remove', 'rules_save', 'scanlist_set',
     // Risk and import tools: on request only. The two import tools read a broker and write the journal, so never in an unattended run.
-    'journal_stats', 'circuit_breaker', 'risk_today', 'market_breadth', 'pretrade_gate', 'futures_size', 'futures_specs', 'journal_import', 'schwab_import', 'leak_finder', 'weekly_digest'];
+    'journal_stats', 'circuit_breaker', 'risk_today', 'market_breadth', 'pretrade_gate', 'futures_size', 'futures_specs', 'journal_import', 'schwab_import', 'leak_finder', 'weekly_digest', 'option_greeks'];
   assert.deepEqual(registered.filter(t => !morning.includes(t)).sort(), leftOut.sort(), 'every tool is either in the morning set or left out on purpose');
   for (const t of ['rules_save', 'scanlist_set', 'journal_add', 'alert_set', 'alert_remove', 'indicator_set', 'indicator_remove', 'indicator_write', 'chart_clear', 'chart_remove_drawing'])
     assert.ok(!morning.includes(t), `${t} is not in the morning set`);
