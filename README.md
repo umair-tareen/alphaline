@@ -6,6 +6,8 @@ Bring the Claude or Codex subscription you already have. Ask it to "mark today's
 
 Made by [Alpha Trading Pros](https://alphatradingpros.com). For learning only, not financial advice. Trading involves risk.
 
+**[Get started](#quick-start-no-terminal)** · **[Join the community](https://github.com/umair-tareen/alphaline/discussions)** · Free and open source (MIT)
+
 ![Your AI marking levels, gaps and zones on SPY in Alphaline](docs/images/alphaline-demo.gif)
 
 | Dark | Light |
@@ -42,7 +44,7 @@ Open Claude Code or Codex in this folder and talk to it:
 - "Add the 50 SMA" or "Make me an indicator that shows when price is far from VWAP"
 - "Write my morning brief"
 
-It reads **my-rules.md** first: your strategy in plain words. Writing that file around how you actually trade is what we do together in the [Alpha Trading Pros intensive](https://alphatradingpros.com/cohort/).
+It reads **my-rules.md** first: your strategy in plain words. Change that file and your AI marks the chart your way.
 
 ## Plug in your own data
 | Source | Cost | Setup |
@@ -78,6 +80,17 @@ Open http://localhost:4321. Press **Mark key levels**. Then open `claude` or `co
 
 ## Why we built it
 Free TradingView users began reporting a cap of about 30 chart drawings in November 2026. TradingView hasn't confirmed it; [docs/why-alphaline.md](docs/why-alphaline.md) keeps what's confirmed apart from what's reported. Alphaline has no drawing limit, keeps your data on your computer, and is free.
+
+## Learn with us
+We want Alphaline to be a place to learn, not just a download. In [Discussions](https://github.com/umair-tareen/alphaline/discussions) you can:
+- Ask for help getting set up
+- Share your chart and the rules you wrote in `my-rules.md`
+- Share an indicator or data plug-in you made
+- Say what you want built next
+
+Please don't post trade calls or API keys.
+
+**Want to build it live?** The [Alpha Trading Pros intensive](https://alphatradingpros.com/cohort/) is on Saturday, December 12, 2026: we set up your desk and write your rules file together. It is paid; Alphaline stays free either way.
 
 ## Files
 | Path | What it is |
