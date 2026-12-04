@@ -5,6 +5,7 @@ Read this first. Update it before every commit that changes status, and before e
 Current as of: 2026-12-01, on `main` merged with `origin/main` (which includes the 2026-11-28 review fixes, PRs #3 and #4). Four local commits (risk tools, leak finder, thinkorswim import, Schwab trader feeder) were merged with it and are waiting to be pushed.
 
 ## Now
+- 2026-12-03: README leads with the free tool and a community (GitHub Discussions); the class link moved to a new "Learn with us" section. Checked from a fresh clone on Windows: `npm install`, `npm test`, and `node server.js` serving the page and SPY levels on demo data. The double-click start files and Claude connection were not re-tried.
 - `main` holds the fixes from the 2026-11-27 review (PR #1, three commits: `0ee0d7f` review fixes, `048376e` CLI bridge `scripts/tool.js`, `d45bde9` 4:00 AM premarket via Alpaca).
 - 2026-11-28 review: four reviewers read the whole repo and 28 issues were confirmed. The top 12 are on `main` (PR #3). The other 16, plus the Codex morning-run item, are fixed on `fix/review-2026-11-28-rest` (see "Fixed on this branch").
 - No CI is set up on GitHub; checks are run by hand (see How to verify).
